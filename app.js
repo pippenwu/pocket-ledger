@@ -318,6 +318,28 @@ function editSheet(id) {
   openSheet();
 }
 function openSheet() { const s = $('#sheet'); s.showModal(); s.focus(); s.scrollTop = 0; anim(s, [{ transform: 'translateY(calc(100% + 60px))' }, { transform: 'none' }], 280); }
+// 清除全部：要按住一秒才會執行，手滑點到不會有事。
+function wipeSheet() {
+  document.body.append($('#toast'));
+  const s = $('#sheet');
+  s.innerHTML = `<header><h2>清除所有資料</h2><button type="button" class="close" data-s="no" aria-label="取消">${ic('x')}</button></header>
+    <div class="big out">${money(db.entries.length)} 筆</div><button type="button" class="save hold"><i></i><span>按住清除</span></button>`;
+  s.onclick = ev => { if (!s.dataset.closing && (ev.target === s || ev.target.closest('[data-s=no]'))) closeSheet(); };
+  const b = $('.hold', s); let timer = 0;
+  const stop = () => { clearTimeout(timer); timer = 0; b.classList.remove('on'); };
+  const start = () => { if (timer || s.dataset.closing) return; b.classList.add('on'); timer = setTimeout(() => { stop(); closeSheet(wipe); }, 1000); };
+  b.onpointerdown = start; b.onpointerup = b.onpointerleave = b.onpointercancel = b.onblur = stop;
+  b.onkeydown = ev => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); start(); } }; b.onkeyup = stop;
+  b.oncontextmenu = ev => ev.preventDefault();
+  s.onclose = stop;
+  openSheet();
+}
+function wipe() {
+  const before = db, wasBroken = broken; broken = false;
+  if (!commit({ entries: [], cats: structuredClone(DEFAULT_CATS), catsV: CAT_CHANGES.length })) { broken = wasBroken; return; }
+  const reset = () => { draft = freshDraft(); render(); };
+  reset(); toast('已清除', wasBroken ? null : () => { if (commit(before)) reset(); });
+}
 const showMonth = () => tab === 'month' ? flip('.month', render) : render();
 function parseAmount(v) {
   const t = v.trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248)).replace(/[,，]/g, '');
@@ -337,6 +359,7 @@ function moreView() {
   <section><h2>年度總表</h2>
     <select id="exy" aria-label="總表年份">${years.map(y => `<option ${y === exp.year ? 'selected' : ''}>${y}</option>`).join('')}</select>
     <div class="btns"><button data-a="copy" data-k="year">${ic('copy-simple')}複製</button><button class="pri" data-a="share" data-k="year">${ic('export')}CSV</button></div></section>
+  <button class="wipe" data-a="wipe">清除所有資料</button>
   <p class="hint foot">刪除圖示會一併刪除所有資料。</p>`;
 }
 function makeCSV(k) {
@@ -377,6 +400,7 @@ const acts = {
   backfill: () => { draft = freshDraft('out', day); tab = 'add'; render(); },
   delrow: b => removeEntry(b.closest('.swipe').dataset.id),
   group: b => { openCat = openCat === b.dataset.c ? null : b.dataset.c; folds('group', openCat); },
+  wipe: () => wipeSheet(),
   share: b => share(b.dataset.k),
   copy: async b => { try { await navigator.clipboard.writeText(makeCSV(b.dataset.k).text); toast('已複製'); } catch { toast('沒有複製成功，請改用匯出 CSV'); } },
 };

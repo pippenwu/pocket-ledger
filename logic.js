@@ -1,19 +1,20 @@
 'use strict';
 // 純計算，不碰畫面，方便測試。
 const DEFAULT_CATS = [
-  { name: '飲食', icon: 'fork-knife', subs: ['早餐', '午餐', '晚餐', '點心', '飲料'] },
-  { name: '交通', icon: 'car-profile', subs: ['捷運', '火車', '單車'] },
+  { name: '飲食', icon: 'fork-knife', subs: ['早餐', '午餐', '晚餐', '點心', '飲料', '宵夜'] },
+  { name: '交通', icon: 'car-profile', subs: ['捷運', '火車', '單車', '公車', '高鐵'] },
   { name: '生活', icon: 'house-line', subs: ['日常用品', '剪髮', '房租'] },
-  { name: '購物', icon: 'shopping-bag', subs: ['衣服', '電子產品'] },
-  { name: '娛樂', icon: 'popcorn', subs: ['電影', '展覽', '夜店'] },
+  { name: '購物', icon: 'shopping-bag', subs: ['衣服', '電子產品', '保養品'] },
+  { name: '娛樂', icon: 'popcorn', subs: ['電影', '展覽', '夜店', '遊戲'] },
   { name: '運動', icon: 'person-simple-run', subs: ['健身房', '乳清'] },
   { name: '訂閱', icon: 'repeat', subs: ['軟體', '服務'] },
   { name: '旅行', icon: 'suitcase-rolling', subs: ['機票', '訂住宿', 'eSIM'] },
   { name: '醫療', icon: 'first-aid-kit', subs: ['掛號費', '藥品'] },
+  { name: '學習', icon: 'graduation-cap', subs: ['課程', '書籍'] },
 ];
 // 分類顏色取自午夜藍、焦茶、象牙白三個色系。綠和紅留給收入和支出，分類不要用。
 const INK = '#31271e';
-const CAT_COLORS = { 生活: '#252c36', 飲食: '#a98a63', 購物: '#66758a', 交通: '#31271e', 娛樂: '#cdbb95', 訂閱: '#94a0ae', 運動: '#6e5844', 旅行: '#46566b', 醫療: '#bba588' };
+const CAT_COLORS = { 生活: '#252c36', 飲食: '#a98a63', 購物: '#66758a', 交通: '#31271e', 娛樂: '#cdbb95', 訂閱: '#94a0ae', 運動: '#6e5844', 旅行: '#46566b', 醫療: '#bba588', 學習: '#8c7444' };
 const SPARE_COLORS = ['#7d6a55', '#55657a', '#b7a47f', '#7f8c9c', '#4a3b2e'];
 const catColor = n => CAT_COLORS[n] || SPARE_COLORS[[...n].reduce((a, c) => a + c.codePointAt(0), 0) % SPARE_COLORS.length];
 // 底色淺用深字，底色深用淺字：挑對比較高的那個。
@@ -23,7 +24,10 @@ const textOn = h => (lum('#f6f1e6') + .05) / (lum(h) + .05) > (lum(h) + .05) / (
 // 已經發布的項目不可修改或刪除，手機靠 catsV 記得做到第幾筆。帳目不會被刪除，改名時會跟著改。
 //   { add: '寵物' }  { add: '寵物', sub: '飼料' }  { remove: '旅行' }  { remove: '旅行', sub: 'eSIM' }
 //   { rename: '生活', to: '居家' }  { rename: '生活', sub: '剪髮', to: '理髮' }
-const CAT_CHANGES = [];
+const CAT_CHANGES = [
+  { add: '飲食', sub: '宵夜' }, { add: '交通', sub: '公車' }, { add: '交通', sub: '高鐵' }, { add: '購物', sub: '保養品' },
+  { add: '娛樂', sub: '遊戲' }, { add: '學習', sub: '課程' }, { add: '學習', sub: '書籍' },
+];
 function applyCatChanges(db, changes) {
   const from = db.catsV || 0;
   if (from >= changes.length) return db;
@@ -49,9 +53,10 @@ function applyCatChanges(db, changes) {
 }
 // 依名稱猜圖示，由上往下第一個符合的為準；自己新增的分類和細項也適用，猜不到才用標籤圖示。
 const ICON_WORDS = [
-  [/^飲食|餐廳|聚餐/, 'fork-knife'], [/早餐|早午餐|麵包/, 'bread'], [/午餐|便當/, 'bowl-food'], [/晚餐|宵夜|消夜|火鍋|拉麵/, 'bowl-steam'],
+  [/宵夜|消夜/, 'moon-stars'], [/高鐵/, 'train-simple'], [/保養|化妝/, 'hand-soap'], [/^課程/, 'chalkboard-teacher'],
+  [/^飲食|餐廳|聚餐/, 'fork-knife'], [/早餐|早午餐|麵包/, 'bread'], [/午餐|便當/, 'bowl-food'], [/晚餐|火鍋|拉麵/, 'bowl-steam'],
   [/點心|零食|餅乾/, 'cookie'], [/蛋糕|甜點/, 'cake'], [/冰/, 'ice-cream'], [/水果/, 'orange-slice'], [/菜/, 'carrot'], [/酒/, 'wine'], [/飲料|咖啡|茶/, 'coffee'],
-  [/^交通|開車|停車|租車/, 'car-profile'], [/捷運|地鐵/, 'subway'], [/火車|高鐵|台鐵/, 'train'], [/單車|腳踏車|自行車|bike/i, 'bicycle'], [/公車|客運|巴士/, 'bus'], [/計程車|uber|taxi/i, 'taxi'], [/機車/, 'motorcycle'], [/加油|油錢/, 'gas-pump'],
+  [/^交通|開車|停車|租車/, 'car-profile'], [/捷運|地鐵/, 'subway'], [/火車|台鐵/, 'train'], [/單車|腳踏車|自行車|bike/i, 'bicycle'], [/公車|客運|巴士/, 'bus'], [/計程車|uber|taxi/i, 'taxi'], [/機車/, 'motorcycle'], [/加油|油錢/, 'gas-pump'],
   [/^生活/, 'house-line'], [/日常|日用|雜貨/, 'basket'], [/剪髮|理髮|美髮/, 'scissors'], [/房租|租金/, 'key'], [/水費/, 'drop'], [/電費/, 'lightbulb'], [/網路|wifi/i, 'wifi-high'], [/電話|手機|電信/, 'phone'], [/洗衣/, 'washing-machine'], [/家具/, 'couch'], [/維修|修理/, 'wrench'],
   [/^購物/, 'shopping-bag'], [/衣|服飾|褲/, 't-shirt'], [/鞋/, 'sneaker'], [/包包/, 'handbag'], [/電子|3c/i, 'devices'], [/電腦/, 'laptop'], [/超市|超商|便利商店/, 'shopping-cart'],
   [/^娛樂/, 'popcorn'], [/電影/, 'film-slate'], [/展|美術|博物/, 'palette'], [/夜店|派對/, 'disco-ball'], [/演唱會|音樂/, 'music-notes'], [/ktv|唱歌/i, 'microphone-stage'], [/遊戲/, 'game-controller'], [/書/, 'book-open'], [/門票/, 'ticket'],
@@ -82,7 +87,7 @@ const firstWeekday = m => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1, 
 // 還沒有紀錄時的起始猜測：[分類, 細項, 最可能的鐘點, 權重]
 const PRIORS = [
   ['飲食', '早餐', 8, 1], ['飲食', '午餐', 12.5, 1], ['飲食', '晚餐', 19, 1], ['飲食', '點心', 15.5, .7],
-  ['飲食', '飲料', 15, .8], ['交通', '捷運', 8.5, .6], ['交通', '捷運', 18, .6], ['娛樂', '夜店', 24, .6],
+  ['飲食', '飲料', 15, .8], ['交通', '捷運', 8.5, .6], ['交通', '捷運', 18, .6], ['飲食', '宵夜', 23.5, 1], ['娛樂', '夜店', 24, .6],
   ['生活', '日常用品', 20, .4],
 ];
 // 相近時段、近期、同為平日或假日的紀錄分數較高。
