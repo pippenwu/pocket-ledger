@@ -92,10 +92,10 @@ section{margin-top:18px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);margin:16px -6px 0 -10px;text-align:center}
 .cal em{font-style:normal;font-size:12px;color:var(--dim);padding-bottom:2px}
 .cal button{height:47px;min-width:0;border-radius:14px;line-height:1.2;overflow:hidden}
-.cal b{display:block;font-weight:600;font-size:16px}.cal small{display:block;font-size:10.5px;font-weight:500;letter-spacing:-.02em;color:inherit;height:13px;white-space:nowrap}
-.cal [aria-pressed=true] small:empty{display:none} /* 沒有金額的日子，選起來時日期要在正中間 */
+.cal b{display:block;width:38px;margin:0 auto 1px;border-radius:13px;font-weight:600;font-size:16px;line-height:26px;transition:background-color .15s,color .15s} /* 選到時只在數字後面上色，字的位置不動 */
+.cal small{display:block;font-size:10.5px;font-weight:500;letter-spacing:-.02em;color:inherit;height:13px;white-space:nowrap}
 .cal .today b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px}
-.cal [aria-pressed=true]{background:var(--ink);color:var(--light)}.cal small.in{color:var(--g)}.cal small.out{color:var(--r)}.cal [aria-pressed=true] small.in{color:#a5d3b2}.cal [aria-pressed=true] small.out{color:#f0b0a4}
+.cal [aria-pressed=true] b{background:var(--ink);color:var(--light)}.cal small.in{color:var(--g)}.cal small.out{color:var(--r)}
 .h{display:flex;align-items:center;gap:12px;height:44px}.h h2{flex:1}
 .plus{width:44px;height:44px;margin-right:-12px;font-size:19px}
 .swipe{position:relative;overflow:hidden;margin:0 -16px 0 -22px}
