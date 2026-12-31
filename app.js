@@ -181,7 +181,8 @@ const closeEntry = () => closeSheet(null, $('#entry'));
   // 整頁往上拉，底下的色塊露出來，拉過 PULL 放開就記下；從上半部往下拉就收起。
   // 鍵盤上打字時手指難免滑一點，所以要明顯往上拉才算；沒拉多少就放開，仍算按到那顆鍵。
   const s = $('#entry'), PULL = 84; let g = null;
-  const lift = d => { s.style.transform = d ? `translateY(${d}px)` : ''; s.style.setProperty('--d', Math.max(0, -d) + 'px'); };
+  const reveal = d => { s.style.setProperty('--d', d + 'px'); s.style.setProperty('--o', Math.min(1, d / 60)); };
+  const lift = d => { s.style.transform = d ? `translateY(${d}px)` : ''; reveal(Math.max(0, -d)); };
   s.addEventListener('cancel', ev => { ev.preventDefault(); closeEntry(); });
   s.addEventListener('pointerdown', ev => {
     g = ev.isPrimary && !s.dataset.closing && ev.clientY >= s.getBoundingClientRect().top && !ev.target.closest('.g.many')
@@ -217,7 +218,9 @@ const closeEntry = () => closeSheet(null, $('#entry'));
     s.classList.remove('armed');
     if (on === 'down' && up && (d > 110 || v > .5 && ev.timeStamp - lt < 80)) { muteUntil = performance.now() + 80; return closeEntry(); }
     if (on === 'up' && up && d >= PULL && save()) { muteUntil = performance.now() + 80; return; }
-    lift(0); anim(s, [{ transform: `translateY(${on === 'up' ? -d : d}px)` }, { transform: 'none' }], 240);
+    s.style.transform = '';
+    const back = anim(s, [{ transform: `translateY(${on === 'up' ? -d : d}px)` }, { transform: 'none' }], 240); // 彈回時字跟著一起退出畫面
+    if (back) back.onfinish = () => { if (!g || !g.on) reveal(0); }; else reveal(0);
     if (on === 'up' && up && btn && d < 14) btn.click();
     muteUntil = performance.now() + 80;
   };
@@ -443,7 +446,7 @@ function fadeBands(change) {
 }
 function closeSheet(then, s = $('#sheet'), up = false) { // up：記下時順著手勢往上送出
   if (!s.open || s.dataset.closing) return;
-  const from = s.style.transform || 'none', end = () => { delete s.dataset.closing; s.style.transform = ''; s.style.removeProperty('--d'); s.close(); if (then) then(); };
+  const from = s.style.transform || 'none', end = () => { delete s.dataset.closing; s.style.transform = ''; s.style.removeProperty('--d'); s.style.removeProperty('--o'); s.close(); if (then) then(); };
   s.dataset.closing = '1'; if (calm.matches) return end();
   s.animate([{ transform: from }, { transform: up ? 'translateY(calc(-100% - 420px))' : 'translateY(calc(100% + 60px))' }], { duration: up ? 260 : 160, easing: 'ease-in', fill: 'none' }).onfinish = end;
 }
@@ -530,8 +533,7 @@ const acts = {
   sub: b => { draft.sub = draft.sub === b.dataset.s ? '' : b.dataset.s; draft.touched = true; updateAdd(); },
   key: b => { const v = (draft.amount + b.dataset.v).replace(/^0+/, ''); if (v.length <= 9) draft.amount = v; showAmount(); },
   del: () => { draft.amount = draft.amount.slice(0, -1); showAmount(); },
-  // 只是點一下：整頁跳一下示範要往上拉。鍵盤和螢幕報讀沒辦法拉，按下就直接記。
-  pull: (b, ev) => { if (!ev.detail) return save(); anim($('#entry'), [{ transform: 'none' }, { transform: 'translateY(-46px)', offset: .45 }, { transform: 'none' }], 460); },
+  pull: () => save(), // 平常看不到也點不到；給鍵盤和螢幕報讀用
   mon: b => { month = shiftMonth(month, +b.dataset.v); const t = nowAt(); day = t.startsWith(month) ? t.slice(0, 10) : null; openCat = null; fadeBands(render); $('.each').scrollTop = 0; anim($('.cards'), [{ opacity: 0 }, { opacity: 1 }], 240);
     const x = +b.dataset.v * 40; enter(document.querySelectorAll('.cal,.mhead h1'), [{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], 0);
     enter(document.querySelectorAll('.dayl .swipe'), RISE); },
@@ -558,7 +560,7 @@ document.addEventListener('click', ev => {
   const b = ev.target.closest('#view [data-a],#entry [data-a]');
   if (!b) return;
   $('#toast').classList.remove('on'); // 開始下一步就收起提示，不擋住上方按鈕
-  acts[b.dataset.a](b, ev);
+  acts[b.dataset.a](b);
 });
 document.addEventListener('input', ev => {
   if (ev.target.id === 'name') draft.name = ev.target.value;
