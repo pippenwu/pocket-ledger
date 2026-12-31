@@ -44,6 +44,9 @@ const subIcon = (n, sub) => { const c = db.cats.find(c => c.name === n), k = c &
 const iconOf = (n, sub) => sub ? subIcon(n, sub) : catIcon(n);
 const ic = k => `<svg class="ic" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${ICONS[k]}</svg>`;
 
+const disc = (k, color) => `<span class="disc" style="--c:${color};color:${color[0] === '#' ? textOn(color) : '#fff'}">${ic(k)}</span>`;
+const signed = n => (n > 0 ? '+' : '') + money(n);
+
 function toast(msg, undo) {
   const t = $('#toast');
   ($('#sheet').open ? $('#sheet') : document.body).append(t); // 對話框開著時，訊息要放在裡面才看得到
@@ -54,7 +57,7 @@ function toast(msg, undo) {
 }
 function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
-  const v = $('#view'); v.className = tab;
+  const v = $('#view'); v.className = tab; document.body.className = 'on-' + tab;
   openRow = null;
   v.innerHTML = { add: addView, month: monthView, stats: statsView, more: moreView }[tab]();
   if (tab === 'add') updateAdd(false);
@@ -96,29 +99,32 @@ function setFold(el, open) { el.classList.toggle('open', open); el.inert = !open
 /* ---------- 記帳 ---------- */
 function addView() {
   return `
-  <div class="panel"><header><div class="seg"><i></i><button data-a="type" data-v="out">支出</button><button data-a="type" data-v="in">收入</button></div><span id="back"></span></header>
-  <div class="amount"><span class="what"></span><output id="amt" aria-live="off"></output></div></div>
+  <header><span class="what"></span><div class="seg"><i></i><button data-a="type" data-v="out">支出</button><button data-a="type" data-v="in">收入</button></div></header>
+  <div class="amount"><output id="amt" aria-live="off"></output><span id="back"></span></div>
   <div class="fold" id="outonly"><div>
-    <div class="sug"><span>推薦</span><div class="row"></div></div>
-    <div class="cats">${db.cats.map(c => `<button data-a="cat" data-c="${esc(c.name)}">${ic(catIcon(c.name))}${esc(c.name)}</button>`).join('')}</div>
+    <div class="sug" aria-label="推薦"><div class="row"></div></div>
+    <div class="cats">${db.cats.map(c => `<button data-a="cat" data-c="${esc(c.name)}">${disc(catIcon(c.name), catColor(c.name))}${esc(c.name)}</button>`).join('')}</div>
     <div class="slot"><div class="row subs"></div></div></div></div>
-  <input id="name" maxlength="60" enterkeyhint="done" autocomplete="off">
-  <div class="pad">${['7', '8', '9'].map(key).join('')}<button class="del" data-a="del" aria-label="刪除一位">${ic('backspace')}</button>
-    ${['4', '5', '6', '1', '2', '3'].map(key).join('')}<button class="go" data-a="save">記下</button>${key('00')}${key('0')}</div>`;
+  <input id="name" class="bare" maxlength="60" enterkeyhint="done" autocomplete="off">
+  <div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0'].map(key).join('')}<button data-a="del" aria-label="刪除一位">${ic('backspace')}</button></div>
+  <button class="go" data-a="save">記下</button>`;
 }
 const key = k => `<button class="k${k}" data-a="key" data-v="${k}">${k}</button>`;
 // 只改有變動的部分，不重畫整頁，動畫才能接得起來。
 function updateAdd(move = true) {
   const d = draft, out = d.type === 'out', v = $('#view');
-  $('.panel', v).classList.toggle('in', !out);
+  $('.seg', v).classList.toggle('in', !out); $('#amt').className = `${$('#amt').className.replace(/\b(in|out)\b/g, '').trim()} ${d.type}`;
+  // 記下的色塊跟著目前的分類變色
+  const tone = out ? (d.cat ? catColor(d.cat) : INK) : 'var(--g)';
+  document.body.style.setProperty('--tone', tone); document.body.style.setProperty('--on-tone', out ? textOn(tone) : '#fff');
   document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.type));
   const back = d.date ? `<button class="chip on" data-a="cleardate">補記 ${+d.date.slice(5, 7)}/${+d.date.slice(8)}${ic('x')}</button>` : '';
   if ($('#back').dataset.d !== (d.date || '')) { $('#back').dataset.d = d.date || ''; $('#back').innerHTML = back; if (move) enter($('#back').children, POP); }
-  const what = $('.what', v), label = out ? (d.cat ? ic(iconOf(d.cat, d.sub)) + esc(d.cat + (d.sub ? '・' + d.sub : '')) : '選一個分類') : ic('hand-coins') + '收入';
+  const what = $('.what', v), label = out ? (d.cat ? esc(d.cat + (d.sub ? '・' + d.sub : '')) : '選一個分類') : '收入';
   if (what.dataset.h !== label) { what.dataset.h = label; what.innerHTML = label; if (move) anim(what, RISE, 180); }
   setFold($('#outonly'), out);
   if (out) {
-    const row = $('.sug .row', v), html = suggest(db.entries, db.cats, nowAt()).map(s => `<button data-a="sug" data-k="${esc(s.cat + '/' + s.sub)}" data-c="${esc(s.cat)}" data-s="${esc(s.sub)}">${ic(iconOf(s.cat, s.sub))}${esc(s.sub || s.cat)}</button>`).join('');
+    const row = $('.sug .row', v), html = suggest(db.entries, db.cats, nowAt()).map(s => `<button data-a="sug" data-k="${esc(s.cat + '/' + s.sub)}" data-c="${esc(s.cat)}" data-s="${esc(s.sub)}" style="--c:${catColor(s.cat)}">${ic(iconOf(s.cat, s.sub))}${esc(s.sub || s.cat)}</button>`).join('');
     if (row.dataset.html !== html) {
       const change = () => { row.innerHTML = html; row.dataset.html = html; };
       move ? flip('.sug', change) : change();
@@ -132,7 +138,7 @@ function updateAdd(move = true) {
     if (move) ghost(subs, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: open ? 'translateX(-14px)' : 'translateY(-8px)' }]);
     const cat = db.cats.find(c => c.name === open);
     subs.dataset.open = open; subs.scrollLeft = 0;
-    subs.innerHTML = (cat ? cat.subs : []).map(s => `<button class="chip" data-a="sub" data-s="${esc(s)}">${ic(subIcon(open, s))}${esc(s)}</button>`).join('');
+    subs.innerHTML = (cat ? cat.subs : []).map(s => `<button data-a="sub" data-s="${esc(s)}">${ic(subIcon(open, s))}${esc(s)}</button>`).join('');
     if (move) enter(subs.children, [{ opacity: 0, transform: 'translateY(-10px) scale(.92)' }, { opacity: 1, transform: 'none' }], 24);
   }
   for (const b of subs.children) { const on = b.dataset.s === d.sub; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
@@ -176,7 +182,7 @@ function save() {
 }
 
 /* ---------- 月份 ---------- */
-const monthHead = () => `<header class="mhead"><button data-a="mon" data-v="-1" aria-label="上個月">${ic('caret-left')}</button><h1>${month.slice(0, 4)} 年 ${+month.slice(5)} 月</h1><button data-a="mon" data-v="1" aria-label="下個月">${ic('caret-right')}</button></header>`;
+const monthHead = () => `<header class="mhead"><h1>${month.slice(0, 4)} 年 ${+month.slice(5)} 月</h1><button data-a="mon" data-v="-1" aria-label="上個月">${ic('caret-left')}</button><button data-a="mon" data-v="1" aria-label="下個月">${ic('caret-right')}</button></header>`;
 function monthView() {
   const list = db.entries.filter(e => monthOf(e) === month), t = totals(list), today = nowAt().slice(0, 10);
   const spend = {}, has = {};
@@ -187,18 +193,20 @@ function monthView() {
     const k = `${month}-${pad(i)}`, s = spend[k];
     cells += `<button data-a="day" data-d="${k}" aria-pressed="${k === day}" class="${k === today ? 'today' : ''}" aria-label="${i}日${s ? ' 支出' + s : ''}"><b>${i}</b><small>${s ? (s >= 1e5 ? Math.round(s / 1e4) + '萬' : money(s)) : has[k] ? '收入' : ''}</small></button>`;
   }
-  return `${monthHead()}
-  <section class="net ${t.net < 0 ? 'neg' : 'pos'}"><span>${t.net < 0 ? '這個月透支' : '這個月盈餘'}</span><strong data-to="${Math.abs(t.net)}">${money(Math.abs(t.net))}</strong>
-    <p>收入 <b data-to="${t.inc}">${money(t.inc)}</b><br>支出 <b data-to="${t.out}">${money(t.out)}</b></p></section>
+  // 左緣色條：這個月各分類支出的比例
+  const strip = byCategory(list).map((g, i) => `<i style="flex-grow:${Math.max(g.sum / t.out, .05)};background:${catColor(g.cat)};z-index:${40 - i}"></i>`).join('');
+  return `<div class="strip" aria-hidden="true">${strip}</div>${monthHead()}
+  <section class="net"><strong class="${t.net < 0 ? 'out' : 'in'}" data-to="${t.net}">${signed(t.net)}</strong>
+    <p><b class="in" data-to="${t.inc}">${signed(t.inc)}</b><b class="out" data-to="${-t.out}">${signed(-t.out)}</b></p></section>
   <div class="cal">${[...WEEK].map(w => `<em>${w}</em>`).join('')}${cells}</div>
-  ${day ? `<section class="dayl"><div class="h"><h2>${+day.slice(5, 7)} 月 ${+day.slice(8)} 日</h2><button class="link" data-a="backfill">${ic('plus')}補記這天</button></div>
+  ${day ? `<section class="dayl"><div class="h"><h2>${+day.slice(5, 7)} 月 ${+day.slice(8)} 日</h2><button class="link" data-a="backfill">${ic('plus')}補記</button></div>
     ${ds.length ? ds.map(rowView).join('') : '<p class="hint">沒有紀錄</p>'}</section>` : ''}`;
 }
 function rowView(e) {
   const inn = e.type === 'in', where = inn ? '收入' : e.cat + (e.sub ? '・' + e.sub : ''), title = e.name || (inn ? '收入' : e.sub || e.cat);
   const small = [timeOf(e), title === where ? '' : where].filter(Boolean).join('　');
   return `<div class="swipe" data-k="${esc(e.id)}" data-id="${esc(e.id)}"><span class="under ed">${ic('pencil-simple')}修改</span><button class="under rm" data-a="delrow" tabindex="-1" aria-label="刪除 ${esc(title)}">${ic('trash')}刪除</button>
-    <div class="item" tabindex="0" role="group" aria-label="${esc(title)} ${money(e.amount)}，按 Enter 修改">${ic(inn ? 'hand-coins' : iconOf(e.cat, e.sub))}<span>${esc(title)}${small ? `<small>${esc(small)}</small>` : ''}</span><b class="${e.type}">${inn ? '+' : ''}${money(e.amount)}</b></div></div>`;
+    <div class="item" tabindex="0" role="group" aria-label="${esc(title)} ${money(e.amount)}，按 Enter 修改">${disc(inn ? 'hand-coins' : iconOf(e.cat, e.sub), inn ? 'var(--g)' : catColor(e.cat))}<span>${esc(title)}${small ? `<small>${esc(small)}</small>` : ''}</span><b class="${e.type}">${signed(inn ? e.amount : -e.amount)}</b></div></div>`;
 }
 function removeEntry(id) {
   const e = db.entries.find(x => x.id === id);
@@ -244,12 +252,14 @@ document.addEventListener('pointerup', endSwipe);
 document.addEventListener('pointercancel', endSwipe);
 
 /* ---------- 統計 ---------- */
+// 每個分類一條滿版色帶，高度依金額比例，太小的至少留得下一行字。
 function statsView() {
-  const list = db.entries.filter(e => monthOf(e) === month), t = totals(list), groups = byCategory(list), max = groups.length ? groups[0].sum : 1;
+  const list = db.entries.filter(e => monthOf(e) === month), t = totals(list), groups = byCategory(list);
   return `${monthHead()}
-  <section class="net flat"><span>支出合計</span><strong data-to="${t.out}">${money(t.out)}</strong></section>
-  <section class="groups">${groups.length ? groups.map(g => `<div data-k="${esc(g.cat)}"><button class="bar" data-a="group" data-c="${esc(g.cat)}" aria-expanded="${openCat === g.cat}">${ic(catIcon(g.cat))}<span>${esc(g.cat)}<small>${Math.round(g.sum / t.out * 100)}%</small></span><b>${money(g.sum)}</b>${ic('caret-down')}<u style="width:${Math.max(1, g.sum / max * 100)}%"></u></button>
-    <div class="fold ${openCat === g.cat ? 'open' : ''}" ${openCat === g.cat ? '' : 'inert'}><ul>${[...g.subs].sort((a, b) => b[1] - a[1]).map(([s, v]) => `<li>${ic(s === '未分細項' ? catIcon(g.cat) : subIcon(g.cat, s))}<span>${esc(s)}</span><b>${money(v)}</b></li>`).join('')}</ul></div></div>`).join('') : '<p class="hint">沒有支出</p>'}</section>`;
+  <section class="net"><strong class="out" data-to="${-t.out}">${signed(-t.out)}</strong></section>
+  <section class="bands">${groups.length ? groups.map(g => { const c = catColor(g.cat), p = g.sum / t.out, n = Math.round(p * 100), open = openCat === g.cat;
+    return `<div class="band" data-k="${esc(g.cat)}" style="flex-grow:${(p * 100).toFixed(2)};background:${c};color:${textOn(c)}"><button data-a="group" data-c="${esc(g.cat)}" aria-expanded="${open}">${ic(catIcon(g.cat))}<span>${esc(g.cat)}</span><small>${money(g.sum)}</small><b style="font-size:${Math.round(20 + Math.min(p, .5) * 48)}px">${n || '<1'}%</b></button>
+    <div class="fold ${open ? 'open' : ''}" ${open ? '' : 'inert'}><ul>${[...g.subs].sort((a, b) => b[1] - a[1]).map(([s, v]) => `<li>${ic(s === '未分細項' ? catIcon(g.cat) : subIcon(g.cat, s))}<span>${esc(s)}</span><b>${money(v)}</b></li>`).join('')}</ul></div></div>`; }).join('') : '<p class="hint">沒有支出</p>'}</section>`;
 }
 // 金額從上次看到的數字跑到新的數字。
 const shown = {}; let tweenId = 0;
@@ -261,12 +271,15 @@ function tweenNet() {
   const step = now => {
     if (id !== tweenId || !els[0].isConnected) return;
     const p = Math.max(0, Math.min(1, (now - t0) / 450)), k = 1 - Math.pow(1 - p, 3);
-    els.forEach((e, i) => { e.textContent = money(Math.round(from[i] + (to[i] - from[i]) * k)); });
+    els.forEach((e, i) => { e.textContent = signed(Math.round(from[i] + (to[i] - from[i]) * k)); });
     if (p < 1) requestAnimationFrame(step);
   };
   step(t0);
 }
-const growBars = () => enter(document.querySelectorAll('.bar u'), [{ transform: 'scaleX(0)' }, { transform: 'none' }], 30);
+const growBars = () => {
+  enter(document.querySelectorAll('.strip i'), [{ transform: 'translateX(-100%)' }, { transform: 'none' }], 30);
+  enter(document.querySelectorAll('.band'), [{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 30);
+};
 function closeSheet(then) {
   const s = $('#sheet'); if (s.dataset.closing) return;
   const end = () => { delete s.dataset.closing; s.close(); if (then) then(); };
@@ -318,10 +331,10 @@ function moreView() {
   return `
   <section><h2>每筆明細</h2>
     <select id="exm" aria-label="明細範圍">${months.map(m => `<option value="${m}" ${m === exp.month ? 'selected' : ''}>${m.slice(0, 4)} 年 ${+m.slice(5)} 月</option>`).join('')}${years.map(y => `<option value="${y}" ${y === exp.month ? 'selected' : ''}>${y} 整年</option>`).join('')}</select>
-    <div class="btns"><button data-a="copy" data-k="detail">${ic('copy-simple')}複製文字</button><button class="pri" data-a="share" data-k="detail">${ic('export')}匯出 CSV</button></div></section>
+    <div class="btns"><button data-a="copy" data-k="detail">${ic('copy-simple')}複製</button><button class="pri" data-a="share" data-k="detail">${ic('export')}CSV</button></div></section>
   <section><h2>年度總表</h2>
     <select id="exy" aria-label="總表年份">${years.map(y => `<option ${y === exp.year ? 'selected' : ''}>${y}</option>`).join('')}</select>
-    <div class="btns"><button data-a="copy" data-k="year">${ic('copy-simple')}複製文字</button><button class="pri" data-a="share" data-k="year">${ic('export')}匯出 CSV</button></div></section>
+    <div class="btns"><button data-a="copy" data-k="year">${ic('copy-simple')}複製</button><button class="pri" data-a="share" data-k="year">${ic('export')}CSV</button></div></section>
   <p class="hint foot">刪除圖示會一併刪除所有資料。</p>`;
 }
 function makeCSV(k) {
@@ -358,7 +371,7 @@ const acts = {
   save,
   mon: b => { month = shiftMonth(month, +b.dataset.v); const t = nowAt(); day = t.startsWith(month) ? t.slice(0, 10) : null; openCat = null; render();
     const x = +b.dataset.v * 40; enter(document.querySelectorAll('.cal,.mhead h1'), [{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], 0);
-    enter(document.querySelectorAll('.dayl .swipe,.groups>div'), RISE); growBars(); },
+    enter(document.querySelectorAll('.dayl .swipe'), RISE); growBars(); },
   day: b => { if (day === b.dataset.d) return; const y = $('#view').scrollTop; day = b.dataset.d; render(); $('#view').scrollTop = y; enter(document.querySelectorAll('.dayl .swipe,.dayl .hint'), RISE); },
   backfill: () => { draft = freshDraft('out', day); tab = 'add'; render(); },
   delrow: b => removeEntry(b.closest('.swipe').dataset.id),
@@ -368,7 +381,7 @@ const acts = {
 };
 document.addEventListener('click', ev => {
   const t = ev.target.closest('#tabs button');
-  if (t) { const was = tab; tab = t.dataset.tab; if (was !== tab && (tab === 'month' || tab === 'stats') && was !== 'month' && was !== 'stats') { const n = nowAt(); month = n.slice(0, 7); day = n.slice(0, 10); } render(); $('#view').scrollTop = 0; if (was !== tab) { anim($('#view'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 180); if (tab === 'stats') growBars(); } return; }
+  if (t) { const was = tab; tab = t.dataset.tab; if (was !== tab && (tab === 'month' || tab === 'stats') && was !== 'month' && was !== 'stats') { const n = nowAt(); month = n.slice(0, 7); day = n.slice(0, 10); } render(); $('#view').scrollTop = 0; if (was !== tab) { anim($('#view'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 180); if (tab === 'stats' || tab === 'month') growBars(); } return; }
   const b = ev.target.closest('#view [data-a]'); if (!b) return;
   $('#toast').classList.remove('on'); // 開始下一步就收起提示，不擋住上方按鈕
   acts[b.dataset.a](b);

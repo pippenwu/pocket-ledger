@@ -11,7 +11,15 @@ const DEFAULT_CATS = [
   { name: '旅行', icon: 'suitcase-rolling', subs: ['機票', '訂住宿', 'eSIM'] },
   { name: '醫療', icon: 'first-aid-kit', subs: ['掛號費', '藥品'] },
 ];
-// 要改分類時：上面的預設改成最新的樣子（給新安裝用），同時在這裡「往後加」一筆（給已經在用的手機用）。
+// 分類顏色取自午夜藍、焦茶、象牙白三個色系。綠和紅留給收入和支出，分類不要用。
+const INK = '#31271e';
+const CAT_COLORS = { 生活: '#252c36', 飲食: '#a98a63', 購物: '#66758a', 交通: '#31271e', 娛樂: '#cdbb95', 訂閱: '#94a0ae', 運動: '#6e5844', 旅行: '#46566b', 醫療: '#bba588' };
+const SPARE_COLORS = ['#7d6a55', '#55657a', '#b7a47f', '#7f8c9c', '#4a3b2e'];
+const catColor = n => CAT_COLORS[n] || SPARE_COLORS[[...n].reduce((a, c) => a + c.codePointAt(0), 0) % SPARE_COLORS.length];
+// 底色淺用深字，底色深用淺字：挑對比較高的那個。
+const lum = h => [1, 3, 5].reduce((a, i, k) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return a + [.2126, .7152, .0722][k] * (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); }, 0);
+const textOn = h => (lum('#f6f1e6') + .05) / (lum(h) + .05) > (lum(h) + .05) / (lum(INK) + .05) ? '#f6f1e6' : INK;
+// 要改分類時（新分類的顏色加在 CAT_COLORS）：上面的預設改成最新的樣子（給新安裝用），同時在這裡「往後加」一筆（給已經在用的手機用）。
 // 已經發布的項目不可修改或刪除，手機靠 catsV 記得做到第幾筆。帳目不會被刪除，改名時會跟著改。
 //   { add: '寵物' }  { add: '寵物', sub: '飼料' }  { remove: '旅行' }  { remove: '旅行', sub: 'eSIM' }
 //   { rename: '生活', to: '居家' }  { rename: '生活', sub: '剪髮', to: '理髮' }
