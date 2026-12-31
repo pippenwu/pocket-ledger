@@ -70,8 +70,9 @@ function place(slide = true) {
   const v = $('#view'), duo = isDuo(tab);
   document.querySelectorAll('#tabs [data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
   v.className = duo ? `duo ${tab}${slide ? ' slide' : ''}` : tab; document.body.className = 'on-' + (duo ? 'duo' : tab);
+  $('#plus').inert = tab !== 'month';
   if (!duo) return;
-  v.style.setProperty('--p', tab === 'stats' ? 1 : 0);
+  document.body.style.setProperty('--p', tab === 'stats' ? 1 : 0);
   $('.mon', v).inert = tab !== 'month'; $('.sta', v).inert = tab !== 'stats'; $('.peek', v).hidden = tab !== 'month';
 }
 function slideTo(t) {
@@ -147,7 +148,7 @@ function updateAdd(move = true) {
   if (what.dataset.h !== label) { what.dataset.h = label; what.innerHTML = label; if (move) anim(what, RISE, 180); }
   setFold($('#outonly'), out);
   const open = out && d.open || '';
-  $('.cats', v).classList.toggle('some', !!open);
+  $('.cats', v).classList.toggle('some', !!open && db.cats.length > 8); // 分類多時，沒點開的只留圖示
   for (const st of v.querySelectorAll('.st')) {
     const mine = st.dataset.c === d.cat, on = st.dataset.c === open, was = st.classList.contains('open'), g = $('.g', st);
     st.classList.toggle('sel', mine); st.classList.toggle('open', on); g.inert = !on;
@@ -312,7 +313,7 @@ document.addEventListener('pointermove', ev => {
   const dt = ev.timeStamp - pan.lt;
   if (dt > 0) { pan.v = pan.v * .4 + (ev.clientX - pan.lx) / dt * .6; pan.lx = ev.clientX; pan.lt = ev.timeStamp; }
   const p = pan.p - (ev.clientX - pan.x) / pan.w;
-  pan.now = Math.max(0, Math.min(1, p)); v.style.setProperty('--p', pan.now);
+  pan.now = Math.max(0, Math.min(1, p)); document.body.style.setProperty('--p', pan.now);
 });
 function endPan(ev) {
   if (!pan || !ev.isPrimary) return;
@@ -380,6 +381,7 @@ function arrive() {
   if (isDuo(tab)) {
     enter(document.querySelectorAll('.mhead,.mon>*,.sta>.net'), [{ opacity: 0 }, { opacity: 1 }], 0);
     anim($('.bands'), [{ transform: `translateX(${tab === 'month' ? '20px' : '100%'})` }, { transform: 'none' }], 320);
+    if (tab === 'month') anim($('#plus'), [{ transform: 'scale(0)' }, { transform: 'none' }], 240, 80);
   } else enter(document.querySelectorAll('#view>:not(.go)'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 0);
 }
 // 換月份：色塊留在原位，新舊交疊淡換。
@@ -421,7 +423,7 @@ function editSheet(id) {
       if (!amount) return toast('金額要是大於 0 的整數');
       if (!/^\d{4}-\d\d-\d\d$/.test(date)) return toast('請選日期');
       const n = { ...e, amount, name: f.name.value.trim() };
-      if (out) [n.cat, n.sub] = JSON.parse(f.cat.value);
+      if (out) { [n.cat, n.sub] = JSON.parse(f.cat.value); if (n.cat !== e.cat || n.sub !== (e.sub || '')) delete n.was; }
       if (date !== dayOf(e) || time !== timeOf(e)) { n.at = date + (time ? `T${time}:00` : ''); n.manual = !time; }
       if (setEntries(db.entries.map(x => x.id === id ? n : x))) closeSheet(() => { month = monthOf(n); day = dayOf(n); flip('.duo', render); toast('已更新'); });
     }
@@ -562,7 +564,7 @@ document.addEventListener('visibilitychange', () => {
   if ($('#entry').open && !draft.amount && !draft.touched && !draft.name && !draft.date) { draft = freshDraft(draft.type); updateAdd(); }
 });
 
-document.querySelectorAll('#tabs [data-i]').forEach(b => b.insertAdjacentHTML('afterbegin', ic(b.dataset.i)));
+document.querySelectorAll('#tabs [data-i],#plus').forEach(b => b.insertAdjacentHTML('afterbegin', ic(b.dataset.i)));
 load();
 month = nowAt().slice(0, 7); day = nowAt().slice(0, 10); exp = { month, year: month.slice(0, 4) };
 render();
