@@ -1,6 +1,6 @@
 // 改版時把版本號加一，手機下次開啟就會換成新版。
-const CACHE = 'ledger-v23';
-const FILES = ['./', 'index.html', 'style.css', 'icons.js', 'logic.js', 'app.js', 'manifest.webmanifest', 'icon-book-180.png', 'icon-book-192.png', 'icon-book-512.png'];
+const CACHE = 'ledger-v24';
+const FILES = ['./', 'index.html', 'style.css', 'icons.js', 'logic.js', 'app.js', 'manifest.webmanifest', 'icon-ledger-180.png', 'icon-ledger-192.png', 'icon-ledger-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
     .then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
