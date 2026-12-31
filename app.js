@@ -38,6 +38,8 @@ function freshDraft(type = 'out', date = null) {
   return d;
 }
 function pick(d) { const s = suggest(db.entries, db.cats, nowAt(), 1)[0]; if (s) { d.cat = s.cat; d.sub = s.sub; } }
+// 點開分類時，先幫忙選好這個時段最可能的細項；沒把握就不選。
+const bestSub = cat => { const s = suggest(db.entries, db.cats, nowAt(), Infinity).find(x => x.cat === cat); return s && s.score > .2 ? s.sub : ''; };
 // 自己選的圖示優先，其次依名稱猜，細項最後沿用分類的圖示。舊版存的 emoji 不在 ICONS 裡，會自動略過。
 const catIcon = n => { const c = db.cats.find(c => c.name === n), k = c && c.icon; return ICONS[k] ? k : guessIcon(n) || 'tag'; };
 const subIcon = (n, sub) => { const c = db.cats.find(c => c.name === n), k = c && c.subIcons && c.subIcons[sub]; return ICONS[k] ? k : guessIcon(sub) || catIcon(n); };
@@ -102,10 +104,9 @@ function addView() {
   <header><span class="what"></span><div class="seg"><i></i><button data-a="type" data-v="out">支出</button><button data-a="type" data-v="in">收入</button></div></header>
   <div class="amount"><output id="amt" aria-live="off"></output><span id="back"></span></div>
   <div class="fold" id="outonly"><div>
-    <div class="sug" aria-label="推薦"><div class="row"></div></div>
-    <div class="cats">${db.cats.map(c => `<button data-a="cat" data-c="${esc(c.name)}">${disc(catIcon(c.name), catColor(c.name))}${esc(c.name)}</button>`).join('')}</div>
+    <div class="cats${db.cats.length > 10 ? ' six' : ''}">${db.cats.map(c => `<button data-a="cat" data-c="${esc(c.name)}">${disc(catIcon(c.name), catColor(c.name))}${esc(c.name)}</button>`).join('')}</div>
     <div class="slot"><div class="row subs"></div></div></div></div>
-  <input id="name" class="bare" maxlength="60" enterkeyhint="done" autocomplete="off">
+  <label class="field">${ic('pencil-simple')}<input id="name" maxlength="60" enterkeyhint="done" autocomplete="off"></label>
   <div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0'].map(key).join('')}<button data-a="del" aria-label="刪除一位">${ic('backspace')}</button></div>
   <button class="go" data-a="save">記下</button>`;
 }
@@ -118,19 +119,12 @@ function updateAdd(move = true) {
   const tone = out ? (d.cat ? catColor(d.cat) : INK) : 'var(--g)';
   document.body.style.setProperty('--tone', tone); document.body.style.setProperty('--on-tone', out ? textOn(tone) : '#fff');
   document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.type));
-  const back = d.date ? `<button class="chip on" data-a="cleardate">補記 ${+d.date.slice(5, 7)}/${+d.date.slice(8)}${ic('x')}</button>` : '';
+  const back = d.date ? `<button class="chip on" data-a="cleardate" aria-label="取消補記">${+d.date.slice(5, 7)}/${+d.date.slice(8)}${ic('x')}</button>` : '';
   if ($('#back').dataset.d !== (d.date || '')) { $('#back').dataset.d = d.date || ''; $('#back').innerHTML = back; if (move) enter($('#back').children, POP); }
   const what = $('.what', v), label = out ? (d.cat ? esc(d.cat + (d.sub ? '・' + d.sub : '')) : '選一個分類') : '收入';
   if (what.dataset.h !== label) { what.dataset.h = label; what.innerHTML = label; if (move) anim(what, RISE, 180); }
   setFold($('#outonly'), out);
   if (out) {
-    const row = $('.sug .row', v), html = suggest(db.entries, db.cats, nowAt()).map(s => `<button data-a="sug" data-k="${esc(s.cat + '/' + s.sub)}" data-c="${esc(s.cat)}" data-s="${esc(s.sub)}" style="--c:${catColor(s.cat)}">${ic(iconOf(s.cat, s.sub))}${esc(s.sub || s.cat)}</button>`).join('');
-    if (row.dataset.html !== html) {
-      const change = () => { row.innerHTML = html; row.dataset.html = html; };
-      move ? flip('.sug', change) : change();
-      row.scrollLeft = 0;
-    }
-    for (const b of row.children) b.setAttribute('aria-pressed', b.dataset.c === d.cat && b.dataset.s === d.sub);
     document.querySelectorAll('.cats button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === d.cat));
   }
   const subs = $('.subs', v), open = out && d.open ? d.open : '';
@@ -141,7 +135,9 @@ function updateAdd(move = true) {
     subs.innerHTML = (cat ? cat.subs : []).map(s => `<button data-a="sub" data-s="${esc(s)}">${ic(subIcon(open, s))}${esc(s)}</button>`).join('');
     if (move) enter(subs.children, [{ opacity: 0, transform: 'translateY(-10px) scale(.92)' }, { opacity: 1, transform: 'none' }], 24);
   }
-  for (const b of subs.children) { const on = b.dataset.s === d.sub; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  subs.classList.toggle('many', subs.children.length > 5);
+  for (const b of subs.children) { const on = b.dataset.s === d.sub; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    if (on && b.offsetLeft + b.offsetWidth > subs.scrollLeft + subs.clientWidth) subs.scrollLeft = b.offsetLeft; }
   const name = $('#name'); name.placeholder = out ? '名稱' : '來源';
   if (name.value !== d.name) name.value = d.name;
   showAmount(move);
@@ -183,15 +179,17 @@ function save() {
 
 /* ---------- 月份 ---------- */
 const monthHead = () => `<header class="mhead"><h1>${month.slice(0, 4)} 年 ${+month.slice(5)} 月</h1><button data-a="mon" data-v="-1" aria-label="上個月">${ic('caret-left')}</button><button data-a="mon" data-v="1" aria-label="下個月">${ic('caret-right')}</button></header>`;
+const tone = n => n > 0 ? 'in' : n < 0 ? 'out' : '';
 function monthView() {
   const list = db.entries.filter(e => monthOf(e) === month), t = totals(list), today = nowAt().slice(0, 10);
-  const spend = {}, has = {};
-  for (const e of list) { const k = dayOf(e); has[k] = 1; if (e.type === 'out') spend[k] = (spend[k] || 0) + e.amount; }
+  const nets = {};
+  for (const e of list) nets[dayOf(e)] = (nets[dayOf(e)] || 0) + (e.type === 'in' ? e.amount : -e.amount);
   const ds = list.filter(e => dayOf(e) === day).sort((a, b) => a.at < b.at ? 1 : -1);
   let cells = '<span></span>'.repeat(firstWeekday(month));
   for (let i = 1; i <= daysIn(month); i++) {
-    const k = `${month}-${pad(i)}`, s = spend[k];
-    cells += `<button data-a="day" data-d="${k}" aria-pressed="${k === day}" class="${k === today ? 'today' : ''}" aria-label="${i}日${s ? ' 支出' + s : ''}"><b>${i}</b><small>${s ? (s >= 1e5 ? Math.round(s / 1e4) + '萬' : money(s)) : has[k] ? '收入' : ''}</small></button>`;
+    const k = `${month}-${pad(i)}`, s = nets[k], none = s === undefined;
+    const text = none ? '' : Math.abs(s) >= 1e5 ? (s > 0 ? '+' : '−') + Math.round(Math.abs(s) / 1e4) + '萬' : signed(s);
+    cells += `<button data-a="day" data-d="${k}" aria-pressed="${k === day}" class="${k === today ? 'today' : ''}" aria-label="${i}日 ${none ? '' : signed(s)}"><b>${i}</b><small class="${tone(s)}">${text}</small></button>`;
   }
   // 左緣色條：這個月各分類支出的比例
   const strip = byCategory(list).map((g, i) => `<i style="flex-grow:${Math.max(g.sum / t.out, .05)};background:${catColor(g.cat)};z-index:${40 - i}"></i>`).join('');
@@ -199,7 +197,7 @@ function monthView() {
   <section class="net"><strong class="${t.net < 0 ? 'out' : 'in'}" data-to="${t.net}">${signed(t.net)}</strong>
     <p><b class="in" data-to="${t.inc}">${signed(t.inc)}</b><b class="out" data-to="${-t.out}">${signed(-t.out)}</b></p></section>
   <div class="cal">${[...WEEK].map(w => `<em>${w}</em>`).join('')}${cells}</div>
-  ${day ? `<section class="dayl"><div class="h"><h2>${+day.slice(5, 7)} 月 ${+day.slice(8)} 日</h2><button class="link" data-a="backfill">${ic('plus')}補記</button></div>
+  ${day ? `<section class="dayl"><div class="h"><h2>${+day.slice(5, 7)} 月 ${+day.slice(8)} 日</h2>${ds.length ? `<b class="${tone(nets[day])}">${signed(nets[day])}</b>` : ''}<button class="plus" data-a="backfill" aria-label="補記這天">${ic('plus')}</button></div>
     ${ds.length ? ds.map(rowView).join('') : '<p class="hint">沒有紀錄</p>'}</section>` : ''}`;
 }
 function rowView(e) {
@@ -214,7 +212,7 @@ function removeEntry(id) {
 }
 
 /* 滑動：右滑過門檻放開就修改，左滑停住露出刪除鍵，按下才真的刪。上下捲動不受影響。 */
-const OPEN = -88, EDIT_AT = 64;
+const OPEN = -88, EDIT_AT = 88;
 let sw = null, openRow = null;
 function settle(row, x) {
   const it = $('.item', row); it.style.transition = ''; it.style.transform = x ? `translateX(${x}px)` : '';
@@ -285,7 +283,7 @@ function closeSheet(then) {
   const end = () => { delete s.dataset.closing; s.close(); if (then) then(); };
   if (calm.matches) return end();
   s.dataset.closing = '1';
-  s.animate([{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: 160, easing: 'ease-in', fill: 'none' }).onfinish = end;
+  s.animate([{ transform: 'none' }, { transform: 'translateY(calc(100% + 60px))' }], { duration: 160, easing: 'ease-in', fill: 'none' }).onfinish = end;
 }
 function editSheet(id) {
   const e = db.entries.find(x => x.id === id); if (!e) return;
@@ -293,15 +291,19 @@ function editSheet(id) {
   const s = $('#sheet'), out = e.type === 'out';
   const opts = db.cats.flatMap(c => [[c.name, ''], ...c.subs.map(x => [c.name, x])]);
   if (out && !opts.some(o => o[0] === e.cat && o[1] === (e.sub || ''))) opts.unshift([e.cat, e.sub || '']);
-  s.innerHTML = `<form method="dialog"><h2>修改這筆${out ? '支出' : '收入'}</h2>
-    <label>金額<input name="amount" inputmode="numeric" value="${e.amount}"></label>
-    ${out ? `<label>分類<select name="cat">${opts.map(o => `<option value="${esc(JSON.stringify(o))}" ${o[0] === e.cat && o[1] === (e.sub || '') ? 'selected' : ''}>${esc(o[0] + (o[1] ? '・' + o[1] : ''))}</option>`).join('')}</select></label>` : ''}
-    <label>名稱<input name="name" maxlength="60" value="${esc(e.name)}"></label>
-    <div class="two"><label>日期<input name="date" type="date" value="${dayOf(e)}"></label><label>時間<input name="time" type="time" value="${timeOf(e)}"></label></div>
-    <div class="btns"><button type="button" data-s="no">取消</button><button type="button" class="pri" data-s="ok">儲存</button></div></form>`;
+  const [icon, color] = out ? [iconOf(e.cat, e.sub), catColor(e.cat)] : ['hand-coins', 'var(--g)'];
+  s.innerHTML = `<form method="dialog"><header>${disc(icon, color)}<h2>修改</h2><button type="button" class="close" data-s="no" aria-label="取消">${ic('x')}</button></header>
+    <div class="big ${out ? 'out' : 'in'}"><span>${out ? '−' : '+'}</span><input name="amount" inputmode="numeric" aria-label="金額" value="${e.amount}"></div>
+    ${out ? `<label><span>分類</span><select name="cat">${opts.map(o => `<option value="${esc(JSON.stringify(o))}" ${o[0] === e.cat && o[1] === (e.sub || '') ? 'selected' : ''}>${esc(o[0] + (o[1] ? '・' + o[1] : ''))}</option>`).join('')}</select></label>` : ''}
+    <label><span>名稱</span><input name="name" maxlength="60" autocomplete="off" value="${esc(e.name)}"></label>
+    <label><span>日期</span><input name="date" type="date" value="${dayOf(e)}"></label>
+    <label><span>時間</span><input name="time" type="time" value="${timeOf(e)}"></label>
+    <button type="button" class="save" data-s="ok">儲存</button></form>`;
+  const sel = $('select', s); // 換分類時，標頭的圖示跟著換
+  if (sel) sel.onchange = () => { const [c, x] = JSON.parse(sel.value); $('.disc', s).outerHTML = disc(iconOf(c, x), catColor(c)); };
   s.onclick = ev => {
     if (s.dataset.closing) return;
-    const a = ev.target.dataset.s; if (ev.target === s || a === 'no') return closeSheet();
+    const b = ev.target.closest('[data-s]'), a = b && b.dataset.s; if (ev.target === s || a === 'no') return closeSheet();
     const f = $('form', s).elements;
     if (a === 'ok') {
       const amount = parseAmount(f.amount.value), date = f.date.value, time = f.time.value.slice(0, 5);
@@ -315,7 +317,7 @@ function editSheet(id) {
   };
   openSheet();
 }
-function openSheet() { const s = $('#sheet'); s.showModal(); s.scrollTop = 0; anim(s, [{ transform: 'translateY(100%)' }, { transform: 'none' }], 280); }
+function openSheet() { const s = $('#sheet'); s.showModal(); s.focus(); s.scrollTop = 0; anim(s, [{ transform: 'translateY(calc(100% + 60px))' }, { transform: 'none' }], 280); }
 const showMonth = () => tab === 'month' ? flip('.month', render) : render();
 function parseAmount(v) {
   const t = v.trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248)).replace(/[,，]/g, '');
@@ -360,10 +362,9 @@ function folds(kind, open) {
 const acts = {
   type: b => { const { amount, name, date } = draft; if (b.dataset.v === draft.type) return; draft = { ...freshDraft(b.dataset.v, date), amount, name }; updateAdd(); },
   cleardate: () => { draft.date = null; updateAdd(); },
-  sug: b => { Object.assign(draft, { cat: b.dataset.c, sub: b.dataset.s, touched: true, open: null }); updateAdd(); },
   cat: b => {
     const c = b.dataset.c, shut = draft.open === c;
-    Object.assign(draft, { cat: c, sub: draft.cat === c ? draft.sub : '', touched: true, open: shut ? null : c }); updateAdd();
+    Object.assign(draft, { cat: c, sub: draft.cat === c ? draft.sub || (shut ? '' : bestSub(c)) : bestSub(c), touched: true, open: shut ? null : c }); updateAdd();
   },
   sub: b => { draft.sub = draft.sub === b.dataset.s ? '' : b.dataset.s; draft.touched = true; updateAdd(); },
   key: b => { const v = (draft.amount + b.dataset.v).replace(/^0+/, ''); if (v.length <= 9) draft.amount = v; showAmount(); },

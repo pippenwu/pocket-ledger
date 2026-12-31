@@ -99,7 +99,7 @@ function suggest(entries, cats, now, n = 4) {
   }
   const ok = (c, s) => { const k = cats.find(x => x.name === c); return k && (!s || k.subs.includes(s)); };
   return [...score].map(([k, v]) => [...JSON.parse(k), v]).filter(([c, s]) => ok(c, s))
-    .sort((a, b) => b[2] - a[2]).slice(0, n).map(([cat, sub]) => ({ cat, sub }));
+    .sort((a, b) => b[2] - a[2]).slice(0, n).map(([cat, sub, score]) => ({ cat, sub, score }));
 }
 function totals(list) {
   let inc = 0, out = 0;

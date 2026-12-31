@@ -43,11 +43,7 @@ header{display:flex;align-items:center;justify-content:space-between;min-height:
 #outonly>div{display:flex;flex-direction:column;gap:10px;margin:0 -22px;padding:0 22px}
 .row{display:flex;overflow-x:auto;scrollbar-width:none;margin:0 -22px;padding:0 22px}
 .row::-webkit-scrollbar{display:none}
-.sug .row{gap:16px}
-.sug button{flex:none;display:flex;align-items:center;gap:5px;height:40px;font-size:15px;color:var(--dim);white-space:nowrap}
-.sug button::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--c)}.sug .ic{display:none}
-.sug [aria-pressed=true]{color:var(--ink);font-weight:700}
-.cats{display:grid;grid-template-columns:repeat(5,1fr);row-gap:10px;margin:0 -8px;padding-top:5px}
+.cats{display:grid;grid-template-columns:repeat(5,1fr);row-gap:10px;margin:0 -8px;padding-top:7px}
 .cats button{display:grid;justify-items:center;gap:7px;font-size:13px;line-height:1.2;white-space:nowrap}
 .cats .disc{transition:box-shadow .2s var(--ease)}
 .cats [aria-pressed=true]{font-weight:700}.cats [aria-pressed=true] .disc{box-shadow:0 0 0 3px var(--bg),0 0 0 5.5px var(--c)}
@@ -55,7 +51,11 @@ header{display:flex;align-items:center;justify-content:space-between;min-height:
 .subs{margin:0 -30px;padding:0 14px}
 .subs button{flex:0 0 20%;display:grid;justify-items:center;align-content:center;gap:3px;height:50px;font-size:14px;color:var(--dim);white-space:nowrap}
 .subs .ic{width:22px;height:22px}.subs .on{color:var(--ink);font-weight:700}
-.bare{border-radius:0}
+.subs.many button{flex-basis:18.5%}
+.cats.six{grid-template-columns:repeat(6,1fr);margin:0 -14px}
+.field{display:flex;align-items:center;gap:10px;height:46px;padding:0 16px;border-radius:23px;background:#e2d9c6;color:var(--dim);cursor:text}
+.field:focus-within{box-shadow:inset 0 0 0 2px var(--ink)}
+.field input{flex:1;color:var(--ink);outline:0;border-radius:0}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:clamp(40px,6.6dvh,58px);margin:auto -10px 0}
 .pad button{font-size:26px;font-weight:600}.pad button:active{background:var(--line)}
 .go{margin:0 -22px;height:58px;border-radius:22px 22px 0 0;background:var(--tone);color:var(--on-tone);font-size:18px;font-weight:800;transition:background-color .25s}
@@ -72,17 +72,17 @@ section{margin-top:18px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);margin:16px -10px 0;text-align:center}
 .cal em{font-style:normal;font-size:12px;color:var(--dim);padding-bottom:2px}
 .cal button{height:47px;min-width:0;border-radius:14px;line-height:1.2;overflow:hidden}
-.cal b{display:block;font-weight:600;font-size:16px}.cal small{display:block;font-size:10.5px;color:var(--dim);height:13px}
+.cal b{display:block;font-weight:600;font-size:16px}.cal small{display:block;font-size:10.5px;font-weight:500;letter-spacing:-.02em;color:inherit;height:13px;white-space:nowrap}
 .cal .today b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px}
-.cal [aria-pressed=true]{background:var(--ink);color:var(--light)}.cal [aria-pressed=true] small{color:inherit}
-.h{display:flex;justify-content:space-between;align-items:center}
-.link{height:44px;font-weight:600}.link .ic{margin-right:3px}
+.cal [aria-pressed=true]{background:var(--ink);color:var(--light)}.cal small.in{color:var(--g)}.cal small.out{color:var(--r)}.cal [aria-pressed=true] small.in{color:#a5d3b2}.cal [aria-pressed=true] small.out{color:#f0b0a4}
+.h{display:flex;align-items:center;gap:12px;height:44px}.h h2{flex:1}
+.plus{width:44px;height:44px;margin-right:-12px;font-size:19px}
 .swipe{position:relative;overflow:hidden;margin-right:-22px}
 .item{--s:36px;position:relative;display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 22px 6px 0;background:var(--bg);touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:transform .24s var(--ease)}
 .item:focus-visible{outline-offset:-2px}
 .item>span:not(.disc){flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600;line-height:1.25}.item small{display:block;color:var(--dim);font-size:13px;font-weight:400}.item>b{font-weight:700}
-.under{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:4px;font-size:15px;color:var(--light);border-radius:0}
-.ed{left:0;right:0;justify-content:flex-start;padding-left:10px;background:var(--midnight);visibility:hidden}
+.under{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:10px;font-size:15px;font-weight:600;color:var(--light);border-radius:0}
+.ed{left:0;right:0;justify-content:flex-start;padding-left:16px;background:var(--midnight);visibility:hidden}
 .right .ed{visibility:visible}.ed .ic{transition:scale .15s}.ready .ed .ic{scale:1.3}
 .rm{right:0;width:88px;background:var(--r)}.right .rm{visibility:hidden}.rm:active{scale:1}
 
@@ -111,15 +111,23 @@ select{-webkit-appearance:none;appearance:none;color:var(--dim);background:url("
 .btns .pri{background:var(--ink);color:var(--light);font-weight:700}
 .foot{text-align:center;font-size:14px;margin-top:26px;padding:0}
 
-/* 修改 */
-dialog{margin:auto 0 0;width:100%;max-width:none;max-height:85dvh;overflow-y:auto;border:0;border-radius:22px 22px 0 0;background:var(--bg);color:inherit;padding:22px 22px calc(18px + env(safe-area-inset-bottom))}
-dialog::backdrop{background:#1a130c80}
-dialog label{display:block;margin-top:14px;font-size:13px;color:var(--dim)}
-dialog input,dialog select{color:var(--ink);font-size:17px;border-bottom:1px solid var(--line);border-radius:0;-webkit-appearance:none;appearance:none}
-dialog input:focus,dialog select:focus,.bare:focus{outline:0}dialog input:focus,dialog select:focus{border-bottom-color:var(--ink)}
-.two{display:flex;gap:18px}.two label{flex:1;min-width:0}dialog .btns{margin-top:20px}
+/* 修改：浮在畫面上的卡片 */
+dialog{margin:auto 12px calc(12px + env(safe-area-inset-bottom));width:auto;max-width:none;max-height:85dvh;overflow-y:auto;border:0;border-radius:28px;background:#fffdf8;color:inherit;padding:18px 20px 20px;box-shadow:0 18px 50px #1a130c59;outline:0}
+dialog::backdrop{background:#1a130c8c}
+dialog header{gap:12px}dialog header .disc{--s:36px}dialog h2{flex:1}
+.close{width:44px;height:44px;margin-right:-10px;font-size:17px;color:var(--dim)}
+.big{display:flex;align-items:center;margin:10px 0 8px;font-size:46px;font-weight:800;letter-spacing:-.035em;line-height:1}
+.big input{flex:1;height:58px;font-size:inherit;font-weight:inherit;letter-spacing:inherit;border-radius:0}
+dialog input:focus,dialog select:focus{outline:0}
+dialog label{display:flex;align-items:center;gap:16px;height:52px;border-top:1px solid #ece4d4}
+dialog label:focus-within{border-top-color:var(--ink)}
+dialog label span{color:var(--dim)}
+dialog label input,dialog select{flex:1;text-align:right;text-align-last:right;-webkit-appearance:none;appearance:none;color:var(--ink);font-weight:500;border-radius:0}
+dialog select{padding-right:24px}
+dialog input::-webkit-date-and-time-value{text-align:right}
+.save{width:100%;height:52px;margin-top:12px;border-radius:26px;background:var(--ink);color:var(--light);font-size:17px;font-weight:700}
 #toast{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 8px);z-index:99;display:flex;justify-content:space-between;align-items:center;background:var(--ink);color:var(--light);border-radius:24px;padding:0 20px;min-height:48px;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-10px);transition:opacity .18s,transform .22s var(--ease),visibility 0s .18s}
 #toast.on{opacity:1;visibility:visible;transform:none;transition-delay:0s}
 #toast button{font-weight:700;height:48px;text-decoration:underline}#toast.on button{pointer-events:auto}
-@media(max-height:640px){main{padding-top:6px}.add{gap:4px}#outonly>div{gap:5px}.cats .disc{--s:36px}.cats{row-gap:7px}.cats button{gap:6px}.amount output{font-size:42px}.amount .long{font-size:36px}.slot,.subs button{height:44px}.sug button{height:32px}#name{height:32px}.go{height:48px}.pad{grid-auto-rows:40px}#tabs button{height:50px}}
+@media(max-height:640px){main{padding-top:6px}.add{gap:4px}#outonly>div{gap:5px}.cats .disc{--s:36px}.cats{row-gap:7px}.cats button{gap:6px}.amount output{font-size:42px}.amount .long{font-size:36px}.slot,.subs button{height:44px}.field{height:40px}.go{height:48px}.pad{grid-auto-rows:40px}#tabs button{height:50px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
