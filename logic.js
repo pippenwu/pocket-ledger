@@ -7,7 +7,7 @@ const DEFAULT_CATS = [
   { name: '娛樂', icon: 'popcorn', subs: ['電影', '展覽', '夜店', '遊戲'] },
   { name: '購物', icon: 'shopping-bag', subs: ['衣服', '電子產品'] },
   { name: '交通', icon: 'car-profile', subs: ['捷運', '公車', '火車', '高鐵', '單車'] },
-  { name: '旅行', icon: 'suitcase-rolling', subs: ['機票', '訂住宿', 'eSIM'] },
+  { name: '旅行', icon: 'suitcase-rolling', subs: ['機票', '訂住宿', 'eSIM', '紀念品'] },
 ];
 // 分類顏色取自午夜藍、焦茶、象牙白三個色系。綠和紅留給收入和支出，分類不要用。
 const INK = '#31271e';
@@ -36,6 +36,7 @@ const CAT_CHANGES = [
   { restore: '娛樂' }, { move: '購物', sub: '電影', to: '娛樂' }, { move: '購物', sub: '展覽', to: '娛樂' }, { move: '購物', sub: '夜店', to: '娛樂' }, { move: '購物', sub: '遊戲', to: '娛樂' },
   { order: [['飲食'], ['交通'], ['生活'], ['成長'], ['購物'], ['娛樂', '電影', '展覽', '夜店', '遊戲'], ['旅行']] },
   { order: [['飲食'], ['生活'], ['成長'], ['娛樂'], ['購物'], ['交通'], ['旅行']] },
+  { add: '旅行', sub: '紀念品' },
 ];
 function applyCatChanges(db, changes) {
   const from = db.catsV || 0;
@@ -94,7 +95,7 @@ const ICON_WORDS = [
   [/^訂閱/, 'repeat'], [/軟體|app/i, 'app-window'], [/^服務|雲端/, 'cloud'], [/影音|netflix/i, 'television-simple'], [/ai|claude|gpt/i, 'robot'],
   [/^旅行|旅遊/, 'suitcase-rolling'], [/機票/, 'airplane-tilt'], [/住宿|飯店|旅館/, 'bed'], [/e?sim/i, 'sim-card'], [/行程/, 'map-trifold'],
   [/^醫療|保健/, 'first-aid-kit'], [/掛號|醫院|診所|看醫生/, 'hospital'], [/藥/, 'pill'], [/牙/, 'tooth'], [/眼/, 'eye'],
-  [/寵物|飼料/, 'paw-print'], [/狗/, 'dog'], [/貓/, 'cat'], [/小孩|育兒/, 'baby'], [/學|課/, 'graduation-cap'], [/禮/, 'gift'], [/保險/, 'shield-check'], [/稅|帳單/, 'receipt'], [/捐/, 'heart'], [/投資|存/, 'piggy-bank'], [/手續費/, 'percent'],
+  [/寵物|飼料/, 'paw-print'], [/狗/, 'dog'], [/貓/, 'cat'], [/小孩|育兒/, 'baby'], [/學|課/, 'graduation-cap'], [/禮|紀念品/, 'gift'], [/保險/, 'shield-check'], [/稅|帳單/, 'receipt'], [/捐/, 'heart'], [/投資|存/, 'piggy-bank'], [/手續費/, 'percent'],
 ];
 const guessIcon = n => (ICON_WORDS.find(([r]) => r.test(n)) || [])[1];
 const pad = n => String(n).padStart(2, '0');
