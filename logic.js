@@ -97,7 +97,7 @@ function suggest(entries, cats, now, n = 4) {
   const add = (c, s, v) => { const k = JSON.stringify([c, s]); score.set(k, (score.get(k) || 0) + v); };
   for (const [c, s, t, w] of PRIORS) add(c, s, w * near(t) + w * .01);
   for (const e of entries) {
-    if (e.type !== 'out' || e.manual) continue;
+    if (e.type !== 'out' || e.manual || e.mock) continue;
     const age = today - utcDay(e.at);
     if (age < 0 || age > 120) continue;
     add(e.cat, e.sub || '', near(hourOf(e.at)) * Math.pow(.5, age / 30) * (isWeekend(e.at) === we ? 1 : .6));
@@ -140,3 +140,30 @@ function yearCSV(entries, cats, year) {
     row('支出合計', p => totals(p).out), row('收入', p => totals(p).inc), row('盈餘', p => totals(p).net)]);
 }
 if (typeof module !== 'undefined') module.exports = { DEFAULT_CATS, applyCatChanges, localStamp, suggest, totals, byCategory, detailCSV, yearCSV, shiftMonth, daysIn, firstWeekday };
+
+// 範例資料：這個月和前三個月，盈餘有正有負，每個分類和細項都會出現；只到現在為止，不會有未來的紀錄。
+function mockEntries(cats, now) {
+  const PRICE = { 早餐: 65, 午餐: 120, 晚餐: 180, 點心: 70, 飲料: 60, 宵夜: 110, 捷運: 30, 公車: 15, 單車: 20, 火車: 240, 高鐵: 1490, 日常用品: 320, 剪髮: 600, 房租: 12000, 衣服: 1280, 電子產品: 2490, 保養品: 680, 電影: 330, 展覽: 380, 夜店: 700, 遊戲: 890, 健身房: 1288, 乳清: 1450, 軟體: 650, 服務: 390, 機票: 7800, 訂住宿: 3200, eSIM: 350, 掛號費: 200, 藥品: 260, 課程: 1800, 書籍: 420 };
+  const HOUR = { 早餐: 8, 午餐: 12, 晚餐: 19, 點心: 15, 飲料: 15, 宵夜: 23, 夜店: 23, 電影: 20 };
+  const DAILY = ['早餐', '午餐', '晚餐', '捷運'], INCOME = [30000, 52000, 18000, 45000]; // 由舊到新
+  const list = [];
+  let seed = 7;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const add = (date, hour, e) => {
+    const at = `${date}T${pad(hour)}:${pad(Math.floor(rnd() * 60))}:00`;
+    if (at <= now) list.push({ id: 'mock' + list.length, name: '', ...e, at, mock: true });
+  };
+  const all = cats.flatMap(c => (c.subs.length ? c.subs : ['']).map(s => [c.name, s]));
+  for (let m = 0; m < 4; m++) {
+    const ym = shiftMonth(now.slice(0, 7), m - 3), days = daysIn(ym);
+    const spend = (d, [cat, sub]) => add(`${ym}-${pad(d)}`, HOUR[sub] || 10 + Math.floor(rnd() * 9), { type: 'out', cat, sub, amount: Math.round((PRICE[sub] || 300) * (sub === '房租' ? 1 : .8 + rnd() * .4)) });
+    all.forEach((x, i) => {
+      if (DAILY.includes(x[1])) { for (let d = 1; d <= days; d++) if (rnd() < .6) spend(d, x); }
+      else if (x[1] === '房租') spend(1, x);
+      else if (x[1] === '飲料') { for (let d = 2; d <= days; d += 3) spend(d, x); }
+      else if ((i + m) % 2 === 0) spend(1 + Math.floor(rnd() * days), x);
+    });
+    add(`${ym}-05`, 10, { type: 'in', cat: '收入', sub: '', name: '', amount: INCOME[m] });
+  }
+  return list;
+}
