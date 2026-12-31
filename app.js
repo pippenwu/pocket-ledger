@@ -31,6 +31,7 @@ function commit(next) {
 }
 const setEntries = entries => commit({ ...db, entries });
 
+let statMode = 'cat'; // 統計看分類（cat）或每一筆（each）
 let tab = 'month', toastTimer, swReg;
 let draft, month, day, openCat = null, exp;
 function freshDraft(type = 'out', date = null) {
@@ -60,22 +61,23 @@ function toast(msg, undo) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), undo ? 5000 : 3000);
 }
 function render() {
-  const v = $('#view'), keep = isDuo(tab) ? ['.mon', '.sta'].map(k => $(k, v)?.scrollTop || 0) : null;
+  const v = $('#view'), keep = isDuo(tab) ? PANES.map(k => $(k, v)?.scrollTop || 0) : null;
   openRow = pan = null;
   v.innerHTML = { month: duoView, stats: duoView, more: moreView }[tab]();
   place(false);
-  if (keep) { ['.mon', '.sta'].forEach((k, i) => { $(k, v).scrollTop = keep[i]; }); alignBands(); tweenNet(); }
+  if (keep) { PANES.forEach((k, i) => { $(k, v).scrollTop = keep[i]; }); alignBands(); tweenNet(); }
 }
 // 月份和統計是同一個畫面：色帶平常停在右緣露出一條，往左滑就整片拉出來。--p：0 是月份，1 是統計。
+const PANES = ['.mon', '.sta', '.each'];
 const isDuo = t => t === 'month' || t === 'stats';
 function place(slide = true) {
   const v = $('#view'), duo = isDuo(tab);
   document.querySelectorAll('#tabs [data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
-  v.className = duo ? `duo ${tab}${slide ? ' slide' : ''}` : tab; document.body.className = 'on-' + (duo ? 'duo' : tab);
+  v.className = duo ? `duo ${tab} by-${statMode}${slide ? ' slide' : ''}` : tab; document.body.className = 'on-' + (duo ? 'duo' : tab);
   $('#plus').inert = tab !== 'month';
   if (!duo) return;
   document.body.style.setProperty('--p', tab === 'stats' ? 1 : 0);
-  $('.mon', v).inert = tab !== 'month'; $('.sta', v).inert = tab !== 'stats'; $('.peek', v).hidden = tab !== 'month';
+  $('.mon', v).inert = tab !== 'month'; $('.sta', v).inert = tab !== 'stats' || statMode !== 'cat'; $('.each', v).inert = tab !== 'stats' || statMode !== 'each'; $('.mini', v).inert = tab !== 'stats'; $('.peek', v).hidden = tab !== 'month';
 }
 function slideTo(t) {
   tab = t;
@@ -143,7 +145,7 @@ function updateAdd(move = true) {
   const d = draft, out = d.type === 'out', v = $('#entry');
   $('.seg', v).classList.toggle('in', !out); $('#amt').className = `${$('#amt').className.replace(/\b(in|out)\b/g, '').trim()} ${d.type}`;
   v.style.setProperty('--tone', out ? 'var(--r)' : 'var(--g)');
-  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.type));
+  v.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.type));
   const back = d.date ? `<button class="chip on" data-a="cleardate" aria-label="取消補記">${+d.date.slice(5, 7)}/${+d.date.slice(8)}${ic('x')}</button>` : '';
   if ($('#back').dataset.d !== (d.date || '')) { $('#back').dataset.d = d.date || ''; $('#back').innerHTML = back; if (move) enter($('#back').children, POP); }
   const what = $('.what', v), label = out ? (d.cat ? esc(d.cat + (d.sub ? '・' + d.sub : '')) : '選一個分類') : '收入';
@@ -227,9 +229,9 @@ function save() {
 }
 
 /* ---------- 月份 ---------- */
-const monthHead = () => `<header class="mhead"><h1>${month.slice(0, 4)} 年 ${+month.slice(5)} 月</h1><button data-a="mon" data-v="-1" aria-label="上個月">${ic('caret-left')}</button><button data-a="mon" data-v="1" aria-label="下個月">${ic('caret-right')}</button></header>`;
+const monthHead = () => `<header class="mhead"><h1>${month.slice(0, 4)} 年 ${+month.slice(5)} 月</h1><div class="seg mini${statMode === 'each' ? ' in' : ''}"><i></i>${[['cat', '分類'], ['each', '單筆']].map(([k, t]) => `<button data-a="mode" data-v="${k}" aria-pressed="${k === statMode}">${t}</button>`).join('')}</div><button data-a="mon" data-v="-1" aria-label="上個月">${ic('caret-left')}</button><button data-a="mon" data-v="1" aria-label="下個月">${ic('caret-right')}</button></header>`;
 const tone = n => n > 0 ? 'in' : n < 0 ? 'out' : '';
-const duoView = () => `${monthHead()}<div class="panes"><div class="pane mon">${monthView()}</div><div class="pane sta">${statsView()}</div><button class="peek" data-a="peek" aria-label="統計"></button></div>`;
+const duoView = () => `${monthHead()}<div class="panes"><div class="pane mon">${monthView()}</div><div class="pane sta">${statsView()}</div><div class="pane each">${statMode === 'each' ? eachView() : ''}</div><button class="peek" data-a="peek" aria-label="統計"></button></div>`;
 function monthView() {
   const list = db.entries.filter(e => monthOf(e) === month), t = totals(list), today = nowAt().slice(0, 10);
   const nets = {};
@@ -362,10 +364,18 @@ function statsView() {
     return `<div class="band" data-k="${esc(g.cat)}" style="flex-grow:${(p * 100).toFixed(2)};background:${c};color:${textOn(c)}"><button data-a="group" data-c="${esc(g.cat)}" aria-expanded="${open}">${ic(catIcon(g.cat))}<span>${esc(g.cat)}</span><small>${money(g.sum)}</small><b style="font-size:${Math.round(20 + Math.min(p, .5) * 32)}px">${n || '<1'}%</b></button>
     <div class="fold ${open ? 'open' : ''}" ${open ? '' : 'inert'}><ul>${[...g.subs].sort((a, b) => b[1] - a[1]).map(([s, v]) => `<li>${ic(s === '未分細項' ? catIcon(g.cat) : subIcon(g.cat, s))}<span>${esc(s)}</span><b>${money(v)}</b></li>`).join('')}</ul></div></div>`; }).join('') : '<p class="hint">沒有支出</p>'}</section>`;
 }
+// 這個月每一筆支出各一張卡，由大到小疊起來；金額大的高一點。
+function eachView() {
+  const list = db.entries.filter(e => e.type === 'out' && monthOf(e) === month).sort((a, b) => b.amount - a.amount || (a.at < b.at ? 1 : -1)), all = totals(list).out;
+  return `<div class="cards">${list.length ? list.map(e => { const c = catColor(e.cat), p = e.amount / all;
+    return `<div class="card" style="flex:${(p * 100).toFixed(2)} 0 ${Math.round(72 + p * 160)}px;background:${c};color:${textOn(c)}">${ic(iconOf(e.cat, e.sub))}<span>${esc(e.name || e.sub || e.cat)}</span><small>${+e.at.slice(5, 7)}/${+e.at.slice(8, 10)}</small><b style="font-size:${Math.round(18 + Math.min(p, .5) * 24)}px">${money(e.amount)}</b></div>`; }).join('') : '<p class="hint">沒有支出</p>'}</div>`;
+}
 // 百分比的欄寬以最寬的那個為準，金額才會對齊。
 function alignBands() {
   const w = Math.max(0, ...[...document.querySelectorAll('.band button b')].map(b => b.offsetWidth));
   $('.bands').style.setProperty('--pw', w + 'px');
+  $('.each').style.top = $('.bands').offsetTop + 'px';
+  $('.each').style.setProperty('--aw', Math.max(0, ...[...document.querySelectorAll('.card b')].map(b => b.offsetWidth)) + 'px');
 }
 // 金額從上次看到的數字跑到新的數字。
 let shown = [], tweenId = 0;
@@ -386,7 +396,7 @@ function tweenNet() {
 function arrive() {
   if (isDuo(tab)) {
     enter(document.querySelectorAll('.mhead,.mon>*,.sta>.net'), [{ opacity: 0 }, { opacity: 1 }], 0);
-    anim($('.bands'), [{ transform: `translateX(${tab === 'month' ? '20px' : '100%'})` }, { transform: 'none' }], 320);
+    for (const el of document.querySelectorAll('.bands,.cards')) anim(el, [{ transform: `translateX(${tab === 'month' ? '20px' : '100%'})` }, { transform: 'none' }], 320);
     if (tab === 'month') anim($('#plus'), [{ transform: 'scale(0)' }, { transform: 'none' }], 240, 80);
   } else enter(document.querySelectorAll('#view>:not(.go)'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 0);
 }
@@ -455,8 +465,7 @@ function moreView() {
     <div class="btns"><button data-a="copy" data-k="detail">${ic('copy-simple')}複製</button><button class="pri" data-a="share" data-k="detail">${ic('export')}CSV</button></div></section>
   <section><h2>年度總表</h2>
     <select id="exy" aria-label="總表年份">${years.map(y => `<option ${y === exp.year ? 'selected' : ''}>${y}</option>`).join('')}</select>
-    <div class="btns"><button data-a="copy" data-k="year">${ic('copy-simple')}複製</button><button class="pri" data-a="share" data-k="year">${ic('export')}CSV</button></div></section>
-  <p class="hint foot">刪除圖示會一併刪除所有資料。</p>`;
+    <div class="btns"><button data-a="copy" data-k="year">${ic('copy-simple')}複製</button><button class="pri" data-a="share" data-k="year">${ic('export')}CSV</button></div></section>`;
 }
 function makeCSV(k) {
   return k === 'year' ? { text: yearCSV(db.entries, db.cats, exp.year), name: `ledger-summary-${exp.year}.csv` }
@@ -489,12 +498,18 @@ const acts = {
   key: b => { const v = (draft.amount + b.dataset.v).replace(/^0+/, ''); if (v.length <= 9) draft.amount = v; showAmount(); },
   del: () => { draft.amount = draft.amount.slice(0, -1); showAmount(); },
   save,
-  mon: b => { month = shiftMonth(month, +b.dataset.v); const t = nowAt(); day = t.startsWith(month) ? t.slice(0, 10) : null; openCat = null; fadeBands(render);
+  mon: b => { month = shiftMonth(month, +b.dataset.v); const t = nowAt(); day = t.startsWith(month) ? t.slice(0, 10) : null; openCat = null; fadeBands(render); $('.each').scrollTop = 0; anim($('.cards'), [{ opacity: 0 }, { opacity: 1 }], 240);
     const x = +b.dataset.v * 40; enter(document.querySelectorAll('.cal,.mhead h1'), [{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], 0);
     enter(document.querySelectorAll('.dayl .swipe'), RISE); },
   day: b => { if (day === b.dataset.d) return; day = b.dataset.d; render(); enter(document.querySelectorAll('.dayl .swipe,.dayl .hint'), RISE); },
   backfill: () => openEntry(day),
   shut: () => closeEntry(),
+  mode: b => {
+    if (b.dataset.v === statMode) return;
+    statMode = b.dataset.v; openCat = null; render(); $('.sta').scrollTop = $('.each').scrollTop = 0;
+    anim($('.mini i'), [{ transform: statMode === 'each' ? 'none' : 'translateX(100%)' }, { transform: statMode === 'each' ? 'translateX(100%)' : 'none' }], 240);
+    anim($(statMode === 'each' ? '.cards' : '.bands'), [{ opacity: 0, transform: 'translateY(30px)' }, { opacity: 1, transform: 'none' }], 260);
+  },
   peek: () => slideTo('stats'),
   delrow: b => removeEntry(b.closest('.swipe').dataset.id),
   group: b => { openCat = openCat === b.dataset.c ? null : b.dataset.c; folds('group', openCat); },
@@ -506,7 +521,7 @@ document.addEventListener('click', ev => {
   const t = ev.target.closest('#tabs [data-tab]');
   if (t) {
     const was = tab, to = t.dataset.tab;
-    if (isDuo(was) && isDuo(to)) { if (was === to) $(to === 'month' ? '.mon' : '.sta').scrollTo({ top: 0, behavior: 'smooth' }); else slideTo(to); return; }
+    if (isDuo(was) && isDuo(to)) { if (was === to) $(to === 'month' ? '.mon' : statMode === 'each' ? '.each' : '.sta').scrollTo({ top: 0, behavior: 'smooth' }); else slideTo(to); return; }
     tab = to; if (isDuo(tab)) { const n = nowAt(); month = n.slice(0, 7); day = n.slice(0, 10); openCat = null; }
     render(); $('#view').scrollTop = 0;
     if (was !== tab) arrive();
