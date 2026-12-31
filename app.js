@@ -47,7 +47,8 @@ const iconOf = (n, sub) => sub ? subIcon(n, sub) : catIcon(n);
 const ic = k => `<svg class="ic" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${ICONS[k]}</svg>`;
 
 const disc = (k, color) => `<span class="disc" style="--c:${color};color:${color[0] === '#' ? textOn(color) : '#fff'}">${ic(k)}</span>`;
-const signed = n => (n > 0 ? '+' : '') + money(n);
+const plain = n => money(Math.abs(n)); // 畫面上用綠和紅分辨收支，不加正負號
+const signed = n => (n > 0 ? '+' : '') + money(n); // 只給螢幕報讀用
 
 function toast(msg, undo) {
   const t = $('#toast');
@@ -62,7 +63,7 @@ function render() {
   openRow = pan = null;
   v.innerHTML = { month: duoView, stats: duoView, more: moreView }[tab]();
   place(false);
-  if (keep) { ['.mon', '.sta'].forEach((k, i) => { $(k, v).scrollTop = keep[i]; }); tweenNet(); }
+  if (keep) { ['.mon', '.sta'].forEach((k, i) => { $(k, v).scrollTop = keep[i]; }); alignBands(); tweenNet(); }
 }
 // 月份和統計是同一個畫面：色帶平常停在右緣露出一條，往左滑就整片拉出來。--p：0 是月份，1 是統計。
 const isDuo = t => t === 'month' || t === 'stats';
@@ -236,11 +237,11 @@ function monthView() {
   let cells = '<span></span>'.repeat(firstWeekday(month));
   for (let i = 1; i <= daysIn(month); i++) {
     const k = `${month}-${pad(i)}`, s = nets[k], none = s === undefined;
-    const text = none ? '' : Math.abs(s) >= 1e5 ? (s > 0 ? '+' : '−') + Math.round(Math.abs(s) / 1e4) + '萬' : signed(s);
+    const text = none ? '' : Math.abs(s) >= 1e5 ? Math.round(Math.abs(s) / 1e4) + '萬' : plain(s);
     cells += `<button data-a="day" data-d="${k}" aria-pressed="${k === day}" class="${k === today ? 'today' : ''}" aria-label="${i}日 ${none ? '' : signed(s)}"><b>${i}</b><small class="${tone(s)}">${text}</small></button>`;
   }
-  return `<section class="net"><strong class="${t.net < 0 ? 'out' : 'in'}" data-to="${t.net}">${signed(t.net)}</strong>
-    <p><b class="in" data-to="${t.inc}">${signed(t.inc)}</b><b class="out" data-to="${-t.out}">${signed(-t.out)}</b></p></section>
+  return `<section class="net"><strong class="${t.net < 0 ? 'out' : 'in'}" data-to="${t.net}">${plain(t.net)}</strong>
+    <p><b class="in" data-to="${t.inc}">${plain(t.inc)}</b><b class="out" data-to="${-t.out}">${plain(t.out)}</b></p></section>
   <div class="cal">${[...WEEK].map(w => `<em>${w}</em>`).join('')}${cells}</div>
   ${day ? `<section class="dayl"><div class="h"><h2>${+day.slice(5, 7)} 月 ${+day.slice(8)} 日</h2><button class="plus" data-a="backfill" aria-label="補記這天">${ic('plus')}</button></div>
     ${ds.length ? ds.map(rowView).join('') : '<p class="hint">沒有紀錄</p>'}</section>` : ''}`;
@@ -249,7 +250,7 @@ function rowView(e) {
   const inn = e.type === 'in', where = inn ? '收入' : e.cat + (e.sub ? '・' + e.sub : ''), title = e.name || (inn ? '收入' : e.sub || e.cat);
   const small = title === where ? '' : e.name || inn ? where : e.cat;
   return `<div class="swipe" data-k="${esc(e.id)}" data-id="${esc(e.id)}"><span class="under ed">${ic('pencil-simple')}修改</span><button class="under rm" data-a="delrow" tabindex="-1" aria-label="刪除 ${esc(title)}">${ic('trash')}刪除</button>
-    <div class="item" tabindex="0" role="group" aria-label="${esc(title)} ${money(e.amount)}，按 Enter 修改">${disc(inn ? 'hand-coins' : iconOf(e.cat, e.sub), inn ? 'var(--g)' : catColor(e.cat))}<span>${esc(title)}<small>${esc(small)}</small></span><b class="${e.type}">${signed(inn ? e.amount : -e.amount)}<small>${timeOf(e)}</small></b></div></div>`;
+    <div class="item" tabindex="0" role="group" aria-label="${esc(title)} ${money(e.amount)}，按 Enter 修改">${disc(inn ? 'hand-coins' : iconOf(e.cat, e.sub), inn ? 'var(--g)' : catColor(e.cat))}<span>${esc(title)}<small>${esc(small)}</small></span><b class="${e.type}">${plain(e.amount)}<small>${timeOf(e)}</small></b></div></div>`;
 }
 function removeEntry(id) {
   const e = db.entries.find(x => x.id === id);
@@ -356,10 +357,15 @@ document.addEventListener('click', ev => { if (performance.now() < muteUntil) { 
 // 每個分類一條滿版色帶，高度依金額比例，太小的至少留得下一行字。
 function statsView() {
   const list = db.entries.filter(e => monthOf(e) === month), t = totals(list), groups = byCategory(list);
-  return `<section class="net"><strong class="out" data-to="${-t.out}">${signed(-t.out)}</strong></section>
+  return `<section class="net"><strong class="out" data-to="${-t.out}">${plain(t.out)}</strong></section>
   <section class="bands">${groups.length ? groups.map(g => { const c = catColor(g.cat), p = g.sum / t.out, n = Math.round(p * 100), open = openCat === g.cat;
-    return `<div class="band" data-k="${esc(g.cat)}" style="flex-grow:${(p * 100).toFixed(2)};background:${c};color:${textOn(c)}"><button data-a="group" data-c="${esc(g.cat)}" aria-expanded="${open}">${ic(catIcon(g.cat))}<span>${esc(g.cat)}</span><small>${money(g.sum)}</small><b style="font-size:${Math.round(20 + Math.min(p, .5) * 48)}px">${n || '<1'}%</b></button>
+    return `<div class="band" data-k="${esc(g.cat)}" style="flex-grow:${(p * 100).toFixed(2)};background:${c};color:${textOn(c)}"><button data-a="group" data-c="${esc(g.cat)}" aria-expanded="${open}">${ic(catIcon(g.cat))}<span>${esc(g.cat)}</span><small>${money(g.sum)}</small><b style="font-size:${Math.round(20 + Math.min(p, .5) * 32)}px">${n || '<1'}%</b></button>
     <div class="fold ${open ? 'open' : ''}" ${open ? '' : 'inert'}><ul>${[...g.subs].sort((a, b) => b[1] - a[1]).map(([s, v]) => `<li>${ic(s === '未分細項' ? catIcon(g.cat) : subIcon(g.cat, s))}<span>${esc(s)}</span><b>${money(v)}</b></li>`).join('')}</ul></div></div>`; }).join('') : '<p class="hint">沒有支出</p>'}</section>`;
+}
+// 百分比的欄寬以最寬的那個為準，金額才會對齊。
+function alignBands() {
+  const w = Math.max(0, ...[...document.querySelectorAll('.band button b')].map(b => b.offsetWidth));
+  $('.bands').style.setProperty('--pw', w + 'px');
 }
 // 金額從上次看到的數字跑到新的數字。
 let shown = [], tweenId = 0;
@@ -371,7 +377,7 @@ function tweenNet() {
   const step = now => {
     if (id !== tweenId || !els[0].isConnected) return;
     const p = Math.max(0, Math.min(1, (now - t0) / 450)), k = 1 - Math.pow(1 - p, 3);
-    els.forEach((e, i) => { e.textContent = signed(Math.round(from[i] + (to[i] - from[i]) * k)); });
+    els.forEach((e, i) => { e.textContent = plain(Math.round(from[i] + (to[i] - from[i]) * k)); });
     if (p < 1) requestAnimationFrame(step);
   };
   step(t0);
@@ -406,7 +412,7 @@ function editSheet(id) {
   if (out && !opts.some(o => o[0] === e.cat && o[1] === (e.sub || ''))) opts.unshift([e.cat, e.sub || '']);
   const [icon, color] = out ? [iconOf(e.cat, e.sub), catColor(e.cat)] : ['hand-coins', 'var(--g)'];
   s.innerHTML = `<form method="dialog"><header>${disc(icon, color)}<h2>修改</h2><button type="button" class="close" data-s="no" aria-label="取消">${ic('x')}</button></header>
-    <div class="big ${out ? 'out' : 'in'}"><span>${out ? '−' : '+'}</span><input name="amount" inputmode="numeric" aria-label="金額" value="${e.amount}"></div>
+    <div class="big ${out ? 'out' : 'in'}"><input name="amount" inputmode="numeric" aria-label="金額" value="${e.amount}"></div>
     ${out ? `<label><span>分類</span><select name="cat">${opts.map(o => `<option value="${esc(JSON.stringify(o))}" ${o[0] === e.cat && o[1] === (e.sub || '') ? 'selected' : ''}>${esc(o[0] + (o[1] ? '・' + o[1] : ''))}</option>`).join('')}</select></label>` : ''}
     <label><span>名稱</span><input name="name" maxlength="60" autocomplete="off" value="${esc(e.name)}"></label>
     <label><span>日期</span><input name="date" type="date" value="${dayOf(e)}"></label>
