@@ -5,12 +5,13 @@ const DEFAULT_CATS = [
   { name: '交通', icon: 'car-profile', subs: ['捷運', '公車', '火車', '高鐵', '單車'] },
   { name: '生活', icon: 'house-line', subs: ['日常用品', '剪髮', '房租', '掛號費', '藥品'] },
   { name: '成長', icon: 'plant', subs: ['健身房', '乳清', 'AI 訂閱', '課程', '書籍', '保養品'] },
-  { name: '購物', icon: 'shopping-bag', subs: ['衣服', '電子產品', '電影', '展覽', '夜店', '遊戲'] },
+  { name: '購物', icon: 'shopping-bag', subs: ['衣服', '電子產品'] },
+  { name: '娛樂', icon: 'popcorn', subs: ['電影', '展覽', '夜店', '遊戲'] },
   { name: '旅行', icon: 'suitcase-rolling', subs: ['機票', '訂住宿', 'eSIM'] },
 ];
 // 分類顏色取自午夜藍、焦茶、象牙白三個色系。綠和紅留給收入和支出，分類不要用。
 const INK = '#31271e';
-const CAT_COLORS = { 生活: '#252c36', 飲食: '#a98a63', 購物: '#66758a', 交通: '#31271e', 成長: '#cdbb95', 訂閱: '#94a0ae', 運動: '#6e5844', 旅行: '#46566b', 醫療: '#bba588', 學習: '#8c7444' };
+const CAT_COLORS = { 生活: '#252c36', 飲食: '#a98a63', 購物: '#66758a', 交通: '#31271e', 成長: '#cdbb95', 訂閱: '#94a0ae', 運動: '#6e5844', 旅行: '#46566b', 醫療: '#bba588', 娛樂: '#8c7444' };
 const SPARE_COLORS = ['#7d6a55', '#55657a', '#b7a47f', '#7f8c9c', '#4a3b2e'];
 const catColor = n => CAT_COLORS[n] || SPARE_COLORS[[...n].reduce((a, c) => a + c.codePointAt(0), 0) % SPARE_COLORS.length];
 // 底色淺用深字，底色深用淺字：挑對比較高的那個。
@@ -21,6 +22,7 @@ const textOn = h => (lum('#f6f1e6') + .05) / (lum(h) + .05) > (lum(h) + .05) / (
 //   { add: '寵物' }  { add: '寵物', sub: '飼料' }  { remove: '旅行' }  { remove: '旅行', sub: 'eSIM' }
 //   { rename: '生活', to: '居家' }  { rename: '生活', sub: '剪髮', to: '理髮' }
 //   { move: '運動', to: '成長' }  { move: '訂閱', sub: '軟體', to: '成長', as: 'AI 訂閱' }  移到別的分類，帳目用 was 記住原本的分類，日後可以還原
+//   { restore: '運動' }  把 was 記著這個分類的帳目還原（分類和細項要另外 add 或 move 回來）
 //   { order: [['飲食', '早餐', '午餐'], ['交通']] }  排順序，沒列到的排在後面
 const CAT_CHANGES = [
   { add: '飲食', sub: '宵夜' }, { add: '交通', sub: '公車' }, { add: '交通', sub: '高鐵' }, { add: '購物', sub: '保養品' },
@@ -30,6 +32,9 @@ const CAT_CHANGES = [
   { move: '學習', to: '成長' }, { move: '購物', sub: '保養品', to: '成長' }, { move: '醫療', to: '生活' }, { move: '娛樂', to: '購物' },
   { order: [['飲食', '早餐', '午餐', '晚餐', '宵夜', '點心', '飲料'], ['交通', '捷運', '公車', '火車', '高鐵', '單車'], ['生活', '日常用品', '剪髮', '房租', '掛號費', '藥品'],
     ['成長', '健身房', '乳清', 'AI 訂閱', '課程', '書籍', '保養品'], ['購物', '衣服', '電子產品', '電影', '展覽', '夜店', '遊戲'], ['旅行', '機票', '訂住宿', 'eSIM']] },
+  // 娛樂獨立回來
+  { restore: '娛樂' }, { move: '購物', sub: '電影', to: '娛樂' }, { move: '購物', sub: '展覽', to: '娛樂' }, { move: '購物', sub: '夜店', to: '娛樂' }, { move: '購物', sub: '遊戲', to: '娛樂' },
+  { order: [['飲食'], ['交通'], ['生活'], ['成長'], ['購物'], ['娛樂', '電影', '展覽', '夜店', '遊戲'], ['旅行']] },
 ];
 function applyCatChanges(db, changes) {
   const from = db.catsV || 0;
@@ -39,7 +44,11 @@ function applyCatChanges(db, changes) {
   for (const c of changes.slice(from)) {
     if (c.order) {
       cats = sortBy(cats, x => x.name, c.order.map(o => o[0]));
-      for (const [n, ...subs] of c.order) { const k = cats.find(x => x.name === n); if (k) k.subs = sortBy(k.subs, x => x, subs); }
+      for (const [n, ...subs] of c.order) { const k = cats.find(x => x.name === n); if (k && subs.length) k.subs = sortBy(k.subs, x => x, subs); }
+      continue;
+    }
+    if (c.restore) {
+      entries = entries.map(e => { if (!e.was || e.was[0] !== c.restore) return e; const { was, ...x } = e; return { ...x, cat: was[0], sub: was[1] }; });
       continue;
     }
     if (c.move) {
@@ -107,7 +116,7 @@ const firstWeekday = m => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1, 
 // 還沒有紀錄時的起始猜測：[分類, 細項, 最可能的鐘點, 權重]
 const PRIORS = [
   ['飲食', '早餐', 8, 1], ['飲食', '午餐', 12.5, 1], ['飲食', '晚餐', 19, 1], ['飲食', '點心', 15.5, .7],
-  ['飲食', '飲料', 15, .8], ['交通', '捷運', 8.5, .6], ['交通', '捷運', 18, .6], ['飲食', '宵夜', 23.5, 1], ['購物', '夜店', 24, .6],
+  ['飲食', '飲料', 15, .8], ['交通', '捷運', 8.5, .6], ['交通', '捷運', 18, .6], ['飲食', '宵夜', 23.5, 1], ['娛樂', '夜店', 24, .6],
   ['生活', '日常用品', 20, .4],
 ];
 // 相近時段、近期、同為平日或假日的紀錄分數較高。
