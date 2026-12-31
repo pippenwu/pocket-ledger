@@ -2,11 +2,11 @@
 // 純計算，不碰畫面，方便測試。
 const DEFAULT_CATS = [
   { name: '飲食', icon: 'fork-knife', subs: ['早餐', '午餐', '晚餐', '宵夜', '點心', '飲料'] },
-  { name: '交通', icon: 'car-profile', subs: ['捷運', '公車', '火車', '高鐵', '單車'] },
   { name: '生活', icon: 'house-line', subs: ['日常用品', '剪髮', '房租', '掛號費', '藥品'] },
   { name: '成長', icon: 'plant', subs: ['健身房', '乳清', 'AI 訂閱', '課程', '書籍', '保養品'] },
-  { name: '購物', icon: 'shopping-bag', subs: ['衣服', '電子產品'] },
   { name: '娛樂', icon: 'popcorn', subs: ['電影', '展覽', '夜店', '遊戲'] },
+  { name: '購物', icon: 'shopping-bag', subs: ['衣服', '電子產品'] },
+  { name: '交通', icon: 'car-profile', subs: ['捷運', '公車', '火車', '高鐵', '單車'] },
   { name: '旅行', icon: 'suitcase-rolling', subs: ['機票', '訂住宿', 'eSIM'] },
 ];
 // 分類顏色取自午夜藍、焦茶、象牙白三個色系。綠和紅留給收入和支出，分類不要用。
@@ -35,6 +35,7 @@ const CAT_CHANGES = [
   // 娛樂獨立回來
   { restore: '娛樂' }, { move: '購物', sub: '電影', to: '娛樂' }, { move: '購物', sub: '展覽', to: '娛樂' }, { move: '購物', sub: '夜店', to: '娛樂' }, { move: '購物', sub: '遊戲', to: '娛樂' },
   { order: [['飲食'], ['交通'], ['生活'], ['成長'], ['購物'], ['娛樂', '電影', '展覽', '夜店', '遊戲'], ['旅行']] },
+  { order: [['飲食'], ['生活'], ['成長'], ['娛樂'], ['購物'], ['交通'], ['旅行']] },
 ];
 function applyCatChanges(db, changes) {
   const from = db.catsV || 0;
