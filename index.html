@@ -11,8 +11,8 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'none'">
-<meta name="theme-color" content="#f3f5f4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121715" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#dfd8c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c222b" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="wolf-180.png">
 <link rel="icon" href="wolf-192.png">
@@ -21,12 +21,14 @@
 <body>
 <main id="view"></main>
 <nav id="tabs">
-  <button data-tab="add">記帳</button>
-  <button data-tab="month">月份</button>
-  <button data-tab="more">匯出與分類</button>
+  <button data-tab="add" data-i="note-pencil">記帳</button>
+  <button data-tab="month" data-i="calendar-blank">月份</button>
+  <button data-tab="stats" data-i="chart-bar-horizontal">統計</button>
+  <button data-tab="more" data-i="gear-six">設定</button>
 </nav>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="sheet"></dialog>
+<script src="icons.js"></script>
 <script src="logic.js"></script>
 <script src="app.js"></script>
 </body>

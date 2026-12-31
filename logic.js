@@ -1,21 +1,38 @@
 'use strict';
 // 純計算，不碰畫面，方便測試。
 const DEFAULT_CATS = [
-  { name: '飲食', icon: '🍚', subs: ['早餐', '午餐', '晚餐', '點心', '飲料'] },
-  { name: '交通', icon: '🚇', subs: ['捷運', '火車', '單車'] },
-  { name: '生活', icon: '🏠', subs: ['日常用品', '剪髮', '房租'] },
-  { name: '購物', icon: '🛍️', subs: ['衣服', '電子產品'] },
-  { name: '娛樂', icon: '🎬', subs: ['電影', '展覽', '夜店'] },
-  { name: '運動', icon: '💪', subs: ['健身房', '乳清'] },
-  { name: '訂閱', icon: '🔁', subs: ['軟體', '服務'] },
-  { name: '旅行', icon: '✈️', subs: ['機票', '訂住宿', 'eSIM'] },
-  { name: '醫療', icon: '💊', subs: ['掛號費', '藥品'] },
+  { name: '飲食', icon: 'fork-knife', subs: ['早餐', '午餐', '晚餐', '點心', '飲料'] },
+  { name: '交通', icon: 'car-profile', subs: ['捷運', '火車', '單車'] },
+  { name: '生活', icon: 'house-line', subs: ['日常用品', '剪髮', '房租'] },
+  { name: '購物', icon: 'shopping-bag', subs: ['衣服', '電子產品'] },
+  { name: '娛樂', icon: 'popcorn', subs: ['電影', '展覽', '夜店'] },
+  { name: '運動', icon: 'person-simple-run', subs: ['健身房', '乳清'] },
+  { name: '訂閱', icon: 'repeat', subs: ['軟體', '服務'] },
+  { name: '旅行', icon: 'suitcase-rolling', subs: ['機票', '訂住宿', 'eSIM'] },
+  { name: '醫療', icon: 'first-aid-kit', subs: ['掛號費', '藥品'] },
 ];
+// 依名稱猜圖示，由上往下第一個符合的為準；自己新增的分類和細項也適用，猜不到才用標籤圖示。
+const ICON_WORDS = [
+  [/^飲食|餐廳|聚餐/, 'fork-knife'], [/早餐|早午餐|麵包/, 'bread'], [/午餐|便當/, 'bowl-food'], [/晚餐|宵夜|消夜|火鍋|拉麵/, 'bowl-steam'],
+  [/點心|零食|餅乾/, 'cookie'], [/蛋糕|甜點/, 'cake'], [/冰/, 'ice-cream'], [/水果/, 'orange-slice'], [/菜/, 'carrot'], [/酒/, 'wine'], [/飲料|咖啡|茶/, 'coffee'],
+  [/^交通|開車|停車|租車/, 'car-profile'], [/捷運|地鐵/, 'subway'], [/火車|高鐵|台鐵/, 'train'], [/單車|腳踏車|自行車|bike/i, 'bicycle'], [/公車|客運|巴士/, 'bus'], [/計程車|uber|taxi/i, 'taxi'], [/機車/, 'motorcycle'], [/加油|油錢/, 'gas-pump'],
+  [/^生活/, 'house-line'], [/日常|日用|雜貨/, 'basket'], [/剪髮|理髮|美髮/, 'scissors'], [/房租|租金/, 'key'], [/水費/, 'drop'], [/電費/, 'lightbulb'], [/網路|wifi/i, 'wifi-high'], [/電話|手機|電信/, 'phone'], [/洗衣/, 'washing-machine'], [/家具/, 'couch'], [/維修|修理/, 'wrench'],
+  [/^購物/, 'shopping-bag'], [/衣|服飾|褲/, 't-shirt'], [/鞋/, 'sneaker'], [/包包/, 'handbag'], [/電子|3c/i, 'devices'], [/電腦/, 'laptop'], [/超市|超商|便利商店/, 'shopping-cart'],
+  [/^娛樂/, 'popcorn'], [/電影/, 'film-slate'], [/展|美術|博物/, 'palette'], [/夜店|派對/, 'disco-ball'], [/演唱會|音樂/, 'music-notes'], [/ktv|唱歌/i, 'microphone-stage'], [/遊戲/, 'game-controller'], [/書/, 'book-open'], [/門票/, 'ticket'],
+  [/^運動/, 'person-simple-run'], [/健身|重訓/, 'barbell'], [/乳清|蛋白/, 'jar-label'], [/球/, 'basketball'], [/游泳/, 'person-simple-swim'], [/登山|爬山/, 'mountains'],
+  [/^訂閱/, 'repeat'], [/軟體|app/i, 'app-window'], [/^服務|雲端/, 'cloud'], [/影音|netflix/i, 'television-simple'], [/ai|claude|gpt/i, 'robot'],
+  [/^旅行|旅遊/, 'suitcase-rolling'], [/機票/, 'airplane-tilt'], [/住宿|飯店|旅館/, 'bed'], [/e?sim/i, 'sim-card'], [/行程/, 'map-trifold'],
+  [/^醫療|保健/, 'first-aid-kit'], [/掛號|醫院|診所|看醫生/, 'hospital'], [/藥/, 'pill'], [/牙/, 'tooth'], [/眼/, 'eye'],
+  [/寵物|飼料/, 'paw-print'], [/狗/, 'dog'], [/貓/, 'cat'], [/小孩|育兒/, 'baby'], [/學|課/, 'graduation-cap'], [/禮/, 'gift'], [/保險/, 'shield-check'], [/稅|帳單/, 'receipt'], [/捐/, 'heart'], [/投資|存/, 'piggy-bank'], [/手續費/, 'percent'],
+];
+const guessIcon = n => (ICON_WORDS.find(([r]) => r.test(n)) || [])[1];
 const pad = n => String(n).padStart(2, '0');
 // 存當地時間字串而不是 UTC：出國記的帳會留在當天，不會因換時區跑到別天。
 const localStamp = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 const dayOf = e => e.at.slice(0, 10);
 const monthOf = e => e.at.slice(0, 7);
+// 補記的帳不知道實際時間。舊版會填入補記當下的時間，一樣不顯示。
+const timeOf = e => e.manual ? '' : e.at.slice(11, 16);
 const hourOf = at => +at.slice(11, 13) + +at.slice(14, 16) / 60;
 const utcDay = at => Date.UTC(+at.slice(0, 4), +at.slice(5, 7) - 1, +at.slice(8, 10)) / 864e5;
 const isWeekend = at => [0, 6].includes(new Date(utcDay(at) * 864e5).getUTCDay());
@@ -68,7 +85,7 @@ const toCSV = rows => rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n'
 function detailCSV(entries, prefix) {
   const l = entries.filter(e => e.at.startsWith(prefix)).sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
   return toCSV([['日期', '時間', '類型', '分類', '細項', '名稱', '金額'],
-    ...l.map(e => [dayOf(e), e.at.slice(11, 16), e.type === 'in' ? '收入' : '支出', e.cat, e.sub, e.name, e.amount])]);
+    ...l.map(e => [dayOf(e), timeOf(e), e.type === 'in' ? '收入' : '支出', e.cat, e.sub, e.name, e.amount])]);
 }
 // 年度總表：一列一個分類、一欄一個月。
 function yearCSV(entries, cats, year) {
