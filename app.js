@@ -210,7 +210,7 @@ function monthView() {
   return `<section class="net"><strong class="${t.net < 0 ? 'out' : 'in'}" data-to="${t.net}">${signed(t.net)}</strong>
     <p><b class="in" data-to="${t.inc}">${signed(t.inc)}</b><b class="out" data-to="${-t.out}">${signed(-t.out)}</b></p></section>
   <div class="cal">${[...WEEK].map(w => `<em>${w}</em>`).join('')}${cells}</div>
-  ${day ? `<section class="dayl"><div class="h"><h2>${+day.slice(5, 7)} 月 ${+day.slice(8)} 日</h2>${ds.length ? `<b class="${tone(nets[day])}">${signed(nets[day])}</b>` : ''}<button class="plus" data-a="backfill" aria-label="補記這天">${ic('plus')}</button></div>
+  ${day ? `<section class="dayl"><div class="h"><h2>${+day.slice(5, 7)} 月 ${+day.slice(8)} 日</h2><button class="plus" data-a="backfill" aria-label="補記這天">${ic('plus')}</button></div>
     ${ds.length ? ds.map(rowView).join('') : '<p class="hint">沒有紀錄</p>'}</section>` : ''}`;
 }
 function rowView(e) {
