@@ -47,8 +47,8 @@ const iconOf = (n, sub) => sub ? subIcon(n, sub) : catIcon(n);
 const ic = k => `<svg class="ic" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${ICONS[k]}</svg>`;
 
 const disc = (k, color) => `<span class="disc" style="--c:${color};color:${color[0] === '#' ? textOn(color) : '#fff'}">${ic(k)}</span>`;
-const plain = n => money(Math.abs(n)); // 畫面上用綠和紅分辨收支，不加正負號
-const signed = n => (n > 0 ? '+' : '') + money(n); // 只給螢幕報讀用
+const plain = n => money(Math.abs(n)); // 其他數字用綠和紅分辨收支，不加正負號
+const signed = n => (n > 0 ? '+' : '') + money(n); // 只用在最上面的大數字和螢幕報讀
 
 function toast(msg, undo) {
   const t = $('#toast');
@@ -240,8 +240,7 @@ function monthView() {
     const text = none ? '' : Math.abs(s) >= 1e5 ? Math.round(Math.abs(s) / 1e4) + '萬' : plain(s);
     cells += `<button data-a="day" data-d="${k}" aria-pressed="${k === day}" class="${k === today ? 'today' : ''}" aria-label="${i}日 ${none ? '' : signed(s)}"><b>${i}</b><small class="${tone(s)}">${text}</small></button>`;
   }
-  return `<section class="net"><strong class="${t.net < 0 ? 'out' : 'in'}" data-to="${t.net}">${plain(t.net)}</strong>
-    <p><b class="in" data-to="${t.inc}">${plain(t.inc)}</b><b class="out" data-to="${-t.out}">${plain(t.out)}</b></p></section>
+  return `<section class="net"><strong class="${t.net < 0 ? 'out' : 'in'}" data-to="${t.net}">${signed(t.net)}</strong></section>
   <div class="cal">${[...WEEK].map(w => `<em>${w}</em>`).join('')}${cells}</div>
   ${day ? `<section class="dayl"><div class="h"><h2>${+day.slice(5, 7)} 月 ${+day.slice(8)} 日</h2><button class="plus" data-a="backfill" aria-label="補記這天">${ic('plus')}</button></div>
     ${ds.length ? ds.map(rowView).join('') : '<p class="hint">沒有紀錄</p>'}</section>` : ''}`;
@@ -357,7 +356,7 @@ document.addEventListener('click', ev => { if (performance.now() < muteUntil) { 
 // 每個分類一條滿版色帶，高度依金額比例，太小的至少留得下一行字。
 function statsView() {
   const list = db.entries.filter(e => monthOf(e) === month), t = totals(list), groups = byCategory(list);
-  return `<section class="net"><strong class="out" data-to="${-t.out}">${plain(t.out)}</strong></section>
+  return `<section class="net"><strong class="out" data-to="${-t.out}">${signed(-t.out)}</strong></section>
   <section class="bands">${groups.length ? groups.map(g => { const c = catColor(g.cat), p = g.sum / t.out, n = Math.round(p * 100), open = openCat === g.cat;
     return `<div class="band" data-k="${esc(g.cat)}" style="flex-grow:${(p * 100).toFixed(2)};background:${c};color:${textOn(c)}"><button data-a="group" data-c="${esc(g.cat)}" aria-expanded="${open}">${ic(catIcon(g.cat))}<span>${esc(g.cat)}</span><small>${money(g.sum)}</small><b style="font-size:${Math.round(20 + Math.min(p, .5) * 32)}px">${n || '<1'}%</b></button>
     <div class="fold ${open ? 'open' : ''}" ${open ? '' : 'inert'}><ul>${[...g.subs].sort((a, b) => b[1] - a[1]).map(([s, v]) => `<li>${ic(s === '未分細項' ? catIcon(g.cat) : subIcon(g.cat, s))}<span>${esc(s)}</span><b>${money(v)}</b></li>`).join('')}</ul></div></div>`; }).join('') : '<p class="hint">沒有支出</p>'}</section>`;
@@ -377,7 +376,7 @@ function tweenNet() {
   const step = now => {
     if (id !== tweenId || !els[0].isConnected) return;
     const p = Math.max(0, Math.min(1, (now - t0) / 450)), k = 1 - Math.pow(1 - p, 3);
-    els.forEach((e, i) => { e.textContent = plain(Math.round(from[i] + (to[i] - from[i]) * k)); });
+    els.forEach((e, i) => { e.textContent = signed(Math.round(from[i] + (to[i] - from[i]) * k)); });
     if (p < 1) requestAnimationFrame(step);
   };
   step(t0);
