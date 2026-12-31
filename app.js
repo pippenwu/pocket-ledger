@@ -73,14 +73,21 @@ const isDuo = t => t === 'month' || t === 'stats';
 function place(slide = true) {
   const v = $('#view'), duo = isDuo(tab);
   document.querySelectorAll('#tabs [data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
-  v.className = duo ? `duo ${tab} by-${statMode}${slide ? ' slide' : ''}` : tab; document.body.className = 'on-' + (duo ? 'duo' : tab);
+  v.className = duo ? `duo ${tab} ${slide ? ' slide' : ''}` : tab; document.body.className = 'on-' + (duo ? 'duo' : tab);
   $('#plus').inert = tab !== 'month';
   if (!duo) return;
-  document.body.style.setProperty('--p', tab === 'stats' ? 1 : 0);
+  setPos(page());
   $('.mon', v).inert = tab !== 'month'; $('.sta', v).inert = tab !== 'stats' || statMode !== 'cat'; $('.each', v).inert = tab !== 'stats' || statMode !== 'each'; $('.mini', v).inert = tab !== 'stats'; $('.peek', v).hidden = tab !== 'month';
 }
-function slideTo(t) {
-  tab = t;
+// 三頁連成一排：0 月份、1 分類、2 單筆。--p 是月份到統計，--q 是分類到單筆。
+const page = () => tab === 'month' ? 0 : statMode === 'cat' ? 1 : 2;
+const goPage = n => slideTo(n ? 'stats' : 'month', n === 2 ? 'each' : 'cat');
+function setPos(x) { document.body.style.setProperty('--p', Math.min(1, x)); document.body.style.setProperty('--q', Math.max(0, x - 1)); }
+function fillEach() { const el = $('.each'); if (!el.firstChild) { el.innerHTML = eachView(); alignBands(); } }
+function slideTo(t, mode = 'cat') {
+  if (mode === 'each') { fillEach(); if (statMode !== 'each') $('.each').scrollTop = 0; }
+  tab = t; statMode = mode;
+  $('.mini').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === mode));
   place();
 }
 
@@ -229,7 +236,7 @@ function save() {
 }
 
 /* ---------- 月份 ---------- */
-const monthHead = () => `<header class="mhead"><h1>${month.slice(0, 4)} 年 ${+month.slice(5)} 月</h1><div class="seg mini${statMode === 'each' ? ' in' : ''}"><i></i>${[['cat', '分類'], ['each', '單筆']].map(([k, t]) => `<button data-a="mode" data-v="${k}" aria-pressed="${k === statMode}">${t}</button>`).join('')}</div><button data-a="mon" data-v="-1" aria-label="上個月">${ic('caret-left')}</button><button data-a="mon" data-v="1" aria-label="下個月">${ic('caret-right')}</button></header>`;
+const monthHead = () => `<header class="mhead"><h1>${month.slice(0, 4)} 年 ${+month.slice(5)} 月</h1><div class="seg mini"><i></i>${[['cat', '分類'], ['each', '單筆']].map(([k, t]) => `<button data-a="mode" data-v="${k}" aria-pressed="${k === statMode}">${t}</button>`).join('')}</div><button data-a="mon" data-v="-1" aria-label="上個月">${ic('caret-left')}</button><button data-a="mon" data-v="1" aria-label="下個月">${ic('caret-right')}</button></header>`;
 const tone = n => n > 0 ? 'in' : n < 0 ? 'out' : '';
 const duoView = () => `${monthHead()}<div class="panes"><div class="pane mon">${monthView()}</div><div class="pane sta">${statsView()}</div><div class="pane each">${statMode === 'each' ? eachView() : ''}</div><button class="peek" data-a="peek" aria-label="統計"></button></div>`;
 function monthView() {
@@ -245,7 +252,7 @@ function monthView() {
   }
   return `<section class="net"><strong class="${t.net < 0 ? 'out' : 'in'}" data-to="${t.net}">${signed(t.net)}</strong></section>
   <div class="cal">${[...WEEK].map(w => `<em>${w}</em>`).join('')}${cells}</div>
-  ${day ? `<section class="dayl"><div class="h"><h2>${+day.slice(5, 7)} 月 ${+day.slice(8)} 日</h2><button class="plus" data-a="backfill" aria-label="補記這天">${ic('plus')}</button></div>
+  ${day ? `<section class="dayl"><div class="h"><h2>${+day.slice(5, 7)} 月 ${+day.slice(8)} 日</h2></div>
     ${ds.length ? ds.map(rowView).join('') : '<p class="hint">沒有紀錄</p>'}</section>` : ''}`;
 }
 function rowView(e) {
@@ -308,22 +315,25 @@ document.addEventListener('pointermove', ev => {
   if (!pan.on) {
     if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) { pan = null; return; }
     if (Math.abs(dx) < 8) return;
-    // 上一次還在滑動時也能接手，從目前的位置開始
-    const w = v.clientWidth - 20;
-    Object.assign(pan, { on: true, w, p: 1 - ($('.sta').getBoundingClientRect().left - v.getBoundingClientRect().left) / w, x: ev.clientX, lx: ev.clientX, lt: ev.timeStamp, v: 0 });
+    // 上一次還在滑動時也能接手，從目前的位置開始。一次最多滑一頁。
+    const L = v.getBoundingClientRect().left, w = v.clientWidth - 20, cur = page();
+    if (cur) fillEach();
+    const p = 1 - ($('.sta').getBoundingClientRect().left - L) / w, q = 1 - ($('.each').getBoundingClientRect().left - L) / v.clientWidth;
+    Object.assign(pan, { on: true, w, cur, p: p < .999 ? p : 1 + Math.max(0, q), x: ev.clientX, lx: ev.clientX, lt: ev.timeStamp, v: 0 });
     v.classList.remove('slide'); try { v.setPointerCapture(ev.pointerId); } catch {}
   }
   const dt = ev.timeStamp - pan.lt;
   if (dt > 0) { pan.v = pan.v * .4 + (ev.clientX - pan.lx) / dt * .6; pan.lx = ev.clientX; pan.lt = ev.timeStamp; }
   const p = pan.p - (ev.clientX - pan.x) / pan.w;
-  pan.now = Math.max(0, Math.min(1, p)); document.body.style.setProperty('--p', pan.now);
+  pan.now = Math.max(0, pan.cur - 1, Math.min(2, pan.cur + 1, p)); setPos(pan.now);
 });
 function endPan(ev) {
   if (!pan || !ev.isPrimary) return;
   const q = pan; pan = null; if (!q.on) return;
   muteUntil = performance.now() + 80; // 滑完放開不算點按
   const fast = ev.timeStamp - q.lt < 80 && Math.abs(q.v) > .3;
-  slideTo(ev.type === 'pointercancel' ? tab : (fast ? q.v < 0 : tab === 'month' ? q.now > .25 : q.now > .75) ? 'stats' : 'month');
+  const d = q.now - q.cur, go = ev.type !== 'pointercancel' && (fast ? d * q.v < 0 : Math.abs(d) > .25);
+  goPage(q.cur + (go ? Math.sign(d) : 0));
 }
 document.addEventListener('pointerup', endPan);
 document.addEventListener('pointercancel', endPan);
@@ -396,7 +406,7 @@ function tweenNet() {
 function arrive() {
   if (isDuo(tab)) {
     enter(document.querySelectorAll('.mhead,.mon>*,.sta>.net'), [{ opacity: 0 }, { opacity: 1 }], 0);
-    for (const el of document.querySelectorAll('.bands,.cards')) anim(el, [{ transform: `translateX(${tab === 'month' ? '20px' : '100%'})` }, { transform: 'none' }], 320);
+    anim($('.bands'), [{ transform: `translateX(${tab === 'month' ? '20px' : '100%'})` }, { transform: 'none' }], 320);
     if (tab === 'month') anim($('#plus'), [{ transform: 'scale(0)' }, { transform: 'none' }], 240, 80);
   } else enter(document.querySelectorAll('#view>:not(.go)'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 0);
 }
@@ -502,14 +512,8 @@ const acts = {
     const x = +b.dataset.v * 40; enter(document.querySelectorAll('.cal,.mhead h1'), [{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], 0);
     enter(document.querySelectorAll('.dayl .swipe'), RISE); },
   day: b => { if (day === b.dataset.d) return; day = b.dataset.d; render(); enter(document.querySelectorAll('.dayl .swipe,.dayl .hint'), RISE); },
-  backfill: () => openEntry(day),
   shut: () => closeEntry(),
-  mode: b => {
-    if (b.dataset.v === statMode) return;
-    statMode = b.dataset.v; openCat = null; render(); $('.sta').scrollTop = $('.each').scrollTop = 0;
-    anim($('.mini i'), [{ transform: statMode === 'each' ? 'none' : 'translateX(100%)' }, { transform: statMode === 'each' ? 'translateX(100%)' : 'none' }], 240);
-    anim($(statMode === 'each' ? '.cards' : '.bands'), [{ opacity: 0, transform: 'translateY(30px)' }, { opacity: 1, transform: 'none' }], 260);
-  },
+  mode: b => { if (b.dataset.v !== statMode) slideTo('stats', b.dataset.v); },
   peek: () => slideTo('stats'),
   delrow: b => removeEntry(b.closest('.swipe').dataset.id),
   group: b => { openCat = openCat === b.dataset.c ? null : b.dataset.c; folds('group', openCat); },
@@ -517,12 +521,12 @@ const acts = {
   copy: async b => { try { await navigator.clipboard.writeText(makeCSV(b.dataset.k).text); toast('已複製'); } catch { toast('沒有複製成功，請改用匯出 CSV'); } },
 };
 document.addEventListener('click', ev => {
-  if (ev.target.closest('#plus')) return openEntry();
+  if (ev.target.closest('#plus')) return openEntry(day && day !== nowAt().slice(0, 10) ? day : null); // 選了別天就記在那天，只有日期
   const t = ev.target.closest('#tabs [data-tab]');
   if (t) {
     const was = tab, to = t.dataset.tab;
     if (isDuo(was) && isDuo(to)) { if (was === to) $(to === 'month' ? '.mon' : statMode === 'each' ? '.each' : '.sta').scrollTo({ top: 0, behavior: 'smooth' }); else slideTo(to); return; }
-    tab = to; if (isDuo(tab)) { const n = nowAt(); month = n.slice(0, 7); day = n.slice(0, 10); openCat = null; }
+    tab = to; if (isDuo(tab)) { const n = nowAt(); month = n.slice(0, 7); day = n.slice(0, 10); openCat = null; statMode = 'cat'; }
     render(); $('#view').scrollTop = 0;
     if (was !== tab) arrive();
     return;

@@ -1,5 +1,5 @@
 // 改版時把版本號加一，手機下次開啟就會換成新版。
-const CACHE = 'ledger-v27';
+const CACHE = 'ledger-v28';
 const FILES = ['./', 'index.html', 'style.css', 'icons.js', 'logic.js', 'app.js', 'manifest.webmanifest', 'icon-ledger-180.png', 'icon-ledger-192.png', 'icon-ledger-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)

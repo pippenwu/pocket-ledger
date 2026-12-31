@@ -75,16 +75,15 @@ section{margin-top:18px}
 .pane{position:absolute;inset:0;overflow:hidden auto;touch-action:pan-y;will-change:transform}
 .mon{padding:0 36px 108px 22px;opacity:calc(1 - var(--p)*1.5);transform:translateX(calc(var(--p)*-60px))}
 .sta{display:flex;flex-direction:column;padding:0 22px}
-.sta,.each{transform:translateX(calc((1 - var(--p))*(100% - 20px)));
+.sta{transform:translateX(calc((1 - var(--p))*(100% - 20px)));
   /* 在月份時色條收在分頁列上方、下緣也是圓角；滑到統計才伸到分頁列後面 */
   clip-path:inset(0 0 calc((1 - var(--p))*28px) 0 round 0 0 0 calc((1 - var(--p))*22px))}.sta>*{flex:none}
-.each{--cr:22px;visibility:hidden;clip-path:inset(0 0 calc((1 - var(--p))*28px) 0 round 22px 22px 0 calc((1 - var(--p))*22px))}
-/* 看每一筆時，從月份滑過來的仍是分類色帶，途中才淡成卡片，色條和統計才接得起來 */
-.by-each .each{visibility:visible;opacity:calc((var(--p) - .3)*1.8)}.by-each .bands{opacity:calc((1 - var(--p))*12)}
+.each{transform:translateX(calc((1 - var(--q))*100%));clip-path:inset(0 round 22px 22px 0 0)}
+.bands{transform:translateX(calc(var(--q)*-100%))}.slide .bands{transition:transform .34s var(--ease)}
 .cards{display:flex;flex-direction:column;min-height:100%}.cards .hint{padding:0 22px}
 .card{position:relative;display:flex;align-items:center;gap:12px;padding:0 22px 20px;margin-top:-20px;border-radius:22px 22px 0 0;box-shadow:0 -3px 10px #1a130c38}.card:first-child{margin-top:0}
 .card .ic{width:24px;height:24px}.card span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:17px}.card small{font-size:14px}.card b{min-width:var(--aw,0);text-align:right;font-weight:800;letter-spacing:-.02em;line-height:1}
-.seg.mini{margin-right:4px;opacity:var(--p)}.seg.mini i{border-radius:16px}.mhead .seg.mini button{width:46px;margin:0;height:32px;font-size:13px}.slide .mini{transition:opacity .28s}
+.seg.mini{margin-right:4px;opacity:var(--p)}.seg.mini i{border-radius:16px}.mhead .seg.mini button{width:46px;margin:0;height:32px;font-size:13px}.slide .mini{transition:opacity .28s}.mini i{transform:translateX(calc(var(--q)*100%));transition:none}.slide .mini i{transition:transform .34s var(--ease)}
 .slide .pane{transition:transform .34s var(--ease),clip-path .34s var(--ease),opacity .28s}
 .peek{position:absolute;right:0;top:80px;bottom:20px;width:28px;touch-action:pan-y}.peek:active{scale:1}
 .mhead{gap:0;flex:none;padding:12px 22px 0;touch-action:pan-y}.mhead h1{flex:1}.mhead button{position:relative;width:42px;height:40px;font-size:17px}.mhead button:last-child{margin-right:-12px}
@@ -97,7 +96,6 @@ section{margin-top:18px}
 .cal .today b{color:var(--today);font-weight:800}
 .cal [aria-pressed=true] b{background:var(--ink);color:var(--light)}.cal .today[aria-pressed=true] b{background:var(--today)}.cal small.in{color:var(--g)}.cal small.out{color:var(--r)}
 .h{display:flex;align-items:center;gap:12px;height:44px}.h h2{flex:1}
-.plus{width:44px;height:44px;margin-right:-12px;font-size:19px}
 .swipe{position:relative;overflow:hidden;margin:0 -16px 0 -22px}
 .item{--s:36px;position:relative;display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 22px;background:var(--bg);touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:transform .24s var(--ease)}
 .item:focus-visible{outline-offset:-2px}
@@ -132,6 +130,7 @@ select{-webkit-appearance:none;appearance:none;color:var(--dim);background:url("
 
 /* 修改：浮在畫面上的卡片 */
 dialog{margin:auto 12px calc(12px + env(safe-area-inset-bottom));width:auto;max-width:none;max-height:85dvh;overflow-y:auto;border:0;border-radius:28px;background:#fffdf8;color:inherit;padding:18px 20px 20px;box-shadow:0 18px 50px #1a130c59;outline:0}
+dialog:focus-visible{outline:0}
 dialog::backdrop{background:#1a130c8c}
 dialog header{gap:12px}dialog header .disc{--s:36px}dialog h2{flex:1}
 .close{width:44px;height:44px;margin-right:-10px;font-size:17px;color:var(--dim)}
