@@ -30,7 +30,7 @@ function commit(next) {
 }
 const setEntries = entries => commit({ ...db, entries });
 
-let tab = 'add', toastTimer, swReg;
+let tab = 'month', toastTimer, swReg;
 let draft, month, day, openCat = null, exp;
 function freshDraft(type = 'out', date = null) {
   const d = { type, amount: '', cat: '', sub: '', name: '', date, touched: false, open: null }; // open：點開細項的分類
@@ -51,7 +51,7 @@ const signed = n => (n > 0 ? '+' : '') + money(n);
 
 function toast(msg, undo) {
   const t = $('#toast');
-  ($('#sheet').open ? $('#sheet') : document.body).append(t); // 對話框開著時，訊息要放在裡面才看得到
+  ($('dialog[open]:not([data-closing])') || document.body).append(t); // 對話框開著時，訊息要放在裡面才看得到
   t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button>復原</button>' : ''}`;
   t.style.transform = t.style.transition = ''; t.classList.add('on');
   if (undo) $('button', t).onclick = () => { t.classList.remove('on'); undo(); };
@@ -60,16 +60,15 @@ function toast(msg, undo) {
 function render() {
   const v = $('#view'), keep = isDuo(tab) ? ['.mon', '.sta'].map(k => $(k, v)?.scrollTop || 0) : null;
   openRow = pan = null;
-  v.innerHTML = { add: addView, month: duoView, stats: duoView, more: moreView }[tab]();
+  v.innerHTML = { month: duoView, stats: duoView, more: moreView }[tab]();
   place(false);
-  if (tab === 'add') updateAdd(false);
   if (keep) { ['.mon', '.sta'].forEach((k, i) => { $(k, v).scrollTop = keep[i]; }); tweenNet(); }
 }
 // 月份和統計是同一個畫面：色帶平常停在右緣露出一條，往左滑就整片拉出來。--p：0 是月份，1 是統計。
 const isDuo = t => t === 'month' || t === 'stats';
 function place(slide = true) {
   const v = $('#view'), duo = isDuo(tab);
-  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
+  document.querySelectorAll('#tabs [data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
   v.className = duo ? `duo ${tab}${slide ? ' slide' : ''}` : tab; document.body.className = 'on-' + (duo ? 'duo' : tab);
   if (!duo) return;
   v.style.setProperty('--p', tab === 'stats' ? 1 : 0);
@@ -112,52 +111,78 @@ function flip(root, change) {
 }
 function setFold(el, open) { el.classList.toggle('open', open); el.inert = !open; }
 
+// 點卡片外面就收起；手機上點背景不一定有 click，所以看 pointer。
+{
+  const outside = ev => { const s = ev.target; if (s.tagName !== 'DIALOG') return null; const b = s.getBoundingClientRect(); return ev.clientY < b.top || ev.clientY > b.bottom || ev.clientX < b.left || ev.clientX > b.right ? s : null; };
+  let at = null;
+  document.addEventListener('pointerdown', ev => { at = ev.isPrimary ? outside(ev) : null; });
+  document.addEventListener('pointerup', ev => { if (at && at === outside(ev)) { muteUntil = performance.now() + 80; closeSheet(null, at); } at = null; });
+}
+
 /* ---------- 記帳 ---------- */
 function addView() {
   return `
-  <header><span class="what"></span><div class="seg"><i></i><button data-a="type" data-v="out">支出</button><button data-a="type" data-v="in">收入</button></div></header>
-  <div class="amount"><output id="amt" aria-live="off"></output><span id="back"></span></div>
+  <header class="grip"><button class="close" data-a="shut" aria-label="取消">${ic('x')}</button><span class="what"></span><div class="seg"><i></i><button data-a="type" data-v="out">支出</button><button data-a="type" data-v="in">收入</button></div></header>
+  <div class="amount grip"><output id="amt" aria-live="off"></output><span id="back"></span></div>
   <div class="fold" id="outonly"><div>
-    <div class="cats${db.cats.length > 10 ? ' six' : ''}">${db.cats.map(c => `<button data-a="cat" data-c="${esc(c.name)}" style="--k:${catColor(c.name)};--on:${textOn(catColor(c.name))}"><span class="disc">${ic(catIcon(c.name))}</span>${esc(c.name)}</button>`).join('')}</div>
-    <div class="slot"><div class="subs"></div></div></div></div>
+    <div class="cats" style="--grow:${(192 * (db.cats.length - 1) / Math.max(120, innerWidth - 192)).toFixed(2)}">${db.cats.map(stripe).join('')}</div></div></div>
   <label class="field">${ic('pencil-simple')}<input id="name" maxlength="60" enterkeyhint="done" autocomplete="off"></label>
   <div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0'].map(key).join('')}<button data-a="del" aria-label="刪除一位">${ic('backspace')}</button></div>
   <button class="go" data-a="save">記下</button>`;
 }
+// 每個分類一條直色帶，點開就變寬，細項在裡面。
+const stripe = c => { const k = catColor(c.name); return `<div class="st" data-c="${esc(c.name)}" style="--k:${k};--on:${textOn(k)}"><button class="top" data-a="cat" data-c="${esc(c.name)}">${ic(catIcon(c.name))}<span>${esc(c.name)}</span><em>${esc(c.name)}</em></button>
+  <div class="g" inert>${c.subs.map(s => `<button data-a="sub" data-s="${esc(s)}">${ic(subIcon(c.name, s))}${esc(s)}</button>`).join('')}</div></div>`; };
 const key = k => `<button class="k${k}" data-a="key" data-v="${k}">${k}</button>`;
 // 只改有變動的部分，不重畫整頁，動畫才能接得起來。
 function updateAdd(move = true) {
-  const d = draft, out = d.type === 'out', v = $('#view');
+  const d = draft, out = d.type === 'out', v = $('#entry');
   $('.seg', v).classList.toggle('in', !out); $('#amt').className = `${$('#amt').className.replace(/\b(in|out)\b/g, '').trim()} ${d.type}`;
-  document.body.style.setProperty('--tone', out ? 'var(--r)' : 'var(--g)');
+  v.style.setProperty('--tone', out ? 'var(--r)' : 'var(--g)');
   document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.type));
   const back = d.date ? `<button class="chip on" data-a="cleardate" aria-label="取消補記">${+d.date.slice(5, 7)}/${+d.date.slice(8)}${ic('x')}</button>` : '';
   if ($('#back').dataset.d !== (d.date || '')) { $('#back').dataset.d = d.date || ''; $('#back').innerHTML = back; if (move) enter($('#back').children, POP); }
   const what = $('.what', v), label = out ? (d.cat ? esc(d.cat + (d.sub ? '・' + d.sub : '')) : '選一個分類') : '收入';
   if (what.dataset.h !== label) { what.dataset.h = label; what.innerHTML = label; if (move) anim(what, RISE, 180); }
   setFold($('#outonly'), out);
-  if (out) {
-    document.querySelectorAll('.cats button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === d.cat));
+  const open = out && d.open || '';
+  $('.cats', v).classList.toggle('some', !!open);
+  for (const st of v.querySelectorAll('.st')) {
+    const mine = st.dataset.c === d.cat, on = st.dataset.c === open, was = st.classList.contains('open'), g = $('.g', st);
+    st.classList.toggle('sel', mine); st.classList.toggle('open', on); g.inert = !on;
+    const top = $('.top', st); top.setAttribute('aria-pressed', mine); top.setAttribute('aria-expanded', on);
+    for (const b of g.children) b.setAttribute('aria-pressed', mine && b.dataset.s === d.sub);
+    if (on && !was && move) enter(g.children, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 22);
   }
-  const subs = $('.subs', v), open = out && d.open ? d.open : '';
-  if ((subs.dataset.open || '') !== open) {
-    // 色帶從點到的分類底下展開；收起時縮回去
-    const at = n => { const b = [...document.querySelectorAll('.cats button')].find(b => b.dataset.c === n); return b ? b.getBoundingClientRect().left + b.offsetWidth / 2 : 0; };
-    const ring = (n, k) => `circle(${k} at ${at(n)}px 0)`;
-    if (move) ghost(subs, open ? [{ opacity: 1 }, { opacity: 1 }] : [{ clipPath: ring(subs.dataset.open, '110%') }, { clipPath: ring(subs.dataset.open, '0%') }], open ? 260 : 200);
-    const cat = db.cats.find(c => c.name === open);
-    subs.dataset.open = open; subs.scrollLeft = 0;
-    subs.innerHTML = (cat ? cat.subs : []).map(s => `<button data-a="sub" data-s="${esc(s)}">${ic(subIcon(open, s))}${esc(s)}</button>`).join('');
-    if (open) { const c = catColor(open); subs.style.setProperty('--k', c); subs.style.setProperty('--on', textOn(c)); }
-    if (move && open) { anim(subs, [{ clipPath: ring(open, '0%') }, { clipPath: ring(open, '110%') }], 300); enter(subs.children, [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], 20); }
-  }
-  for (const b of subs.children) { const on = b.dataset.s === d.sub; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
-    if (on && b.offsetLeft + b.offsetWidth > subs.scrollLeft + subs.clientWidth) subs.scrollLeft = b.offsetLeft; }
   const name = $('#name'); name.placeholder = out ? '名稱' : '來源';
   if (name.value !== d.name) name.value = d.name;
   showAmount(move);
 }
-const showAdd = () => $('#amt') ? updateAdd() : render();
+// 記一筆：從底下升起的一頁，蓋在目前的畫面上，存好就回到原處。
+function openEntry(date = null) {
+  const s = $('#entry'); if (s.open) return;
+  draft = freshDraft('out', date); s.innerHTML = addView(); updateAdd(false); openSheet(s);
+}
+const closeEntry = () => closeSheet(null, $('#entry'));
+{
+  const s = $('#entry'); let g = null; // 從上半部往下拉就收起
+  s.addEventListener('cancel', ev => { ev.preventDefault(); closeEntry(); });
+  s.addEventListener('pointerdown', ev => { g = ev.isPrimary && !s.dataset.closing && ev.target.closest('.grip') ? { x: ev.clientX, y: ev.clientY, d: 0 } : null; });
+  s.addEventListener('pointermove', ev => {
+    if (!g || !ev.isPrimary) return;
+    g.d = Math.max(0, ev.clientY - g.y);
+    if (!g.on) { if (g.d < 8 || g.d < Math.abs(ev.clientX - g.x)) return; g.on = true; try { s.setPointerCapture(ev.pointerId); } catch {} }
+    s.style.transform = `translateY(${g.d}px)`; g.v = (g.d - (g.ld || 0)) / Math.max(1, ev.timeStamp - (g.lt || 0)); g.ld = g.d; g.lt = ev.timeStamp;
+  });
+  const end = ev => {
+    if (!g || !ev.isPrimary) return;
+    const { on, d, v, lt } = g; g = null; if (!on) return;
+    muteUntil = performance.now() + 80;
+    if (ev.type === 'pointerup' && (d > 110 || v > .5 && ev.timeStamp - lt < 80)) return closeEntry();
+    s.style.transform = ''; anim(s, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], 220);
+  };
+  s.addEventListener('pointerup', end); s.addEventListener('pointercancel', end);
+}
 // 每個數字各自一格：新數字升上來，其餘滑到新位置。
 function showAmount(move = true) {
   const o = $('#amt'), text = money(+draft.amount || 0), zero = !draft.amount;
@@ -185,11 +210,8 @@ function save() {
   const e = { id: newId(), type: d.type, amount, cat: d.type === 'in' ? '收入' : d.cat, sub: d.type === 'in' ? '' : d.sub, name: d.name.trim(), at: d.date || at };
   if (d.date) e.manual = true; // 補記只有日期，沒有時間，也不拿來學習推薦
   if (!setEntries([...db.entries, e])) return;
-  const back = d.date;
-  draft = freshDraft();
-  if (back) { tab = 'month'; month = back.slice(0, 7); day = back; render(); enter(document.querySelectorAll('.swipe'), RISE); }
-  else { updateAdd(); anim($('.go'), [{ transform: 'scale(.94)' }, { transform: 'scale(1.03)' }, { transform: 'none' }], 260); }
-  toast(`已記下 ${e.sub || e.cat} ${money(amount)}`, () => { if (setEntries(db.entries.filter(x => x.id !== e.id))) { draft = { ...d }; if (tab !== 'add') { tab = 'add'; render(); } else showAdd(); } });
+  closeEntry(); showMonth();
+  toast(`已記下 ${e.sub || e.cat} ${money(amount)}`, () => { if (setEntries(db.entries.filter(x => x.id !== e.id))) showMonth(); });
 }
 
 /* ---------- 月份 ---------- */
@@ -359,12 +381,11 @@ function fadeBands(change) {
   Object.assign(old.style, { position: 'absolute', margin: 0, left: 0, right: 0, top: now.offsetTop + 'px', height: now.offsetHeight + 'px', pointerEvents: 'none' });
   now.after(old); old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).onfinish = () => old.remove();
 }
-function closeSheet(then) {
-  const s = $('#sheet'); if (s.dataset.closing) return;
-  const end = () => { delete s.dataset.closing; s.close(); if (then) then(); };
-  if (calm.matches) return end();
-  s.dataset.closing = '1';
-  s.animate([{ transform: 'none' }, { transform: 'translateY(calc(100% + 60px))' }], { duration: 160, easing: 'ease-in', fill: 'none' }).onfinish = end;
+function closeSheet(then, s = $('#sheet')) {
+  if (!s.open || s.dataset.closing) return;
+  const from = s.style.transform || 'none', end = () => { delete s.dataset.closing; s.style.transform = ''; s.close(); if (then) then(); };
+  s.dataset.closing = '1'; if (calm.matches) return end();
+  s.animate([{ transform: from }, { transform: 'translateY(calc(100% + 60px))' }], { duration: 160, easing: 'ease-in', fill: 'none' }).onfinish = end;
 }
 function editSheet(id) {
   const e = db.entries.find(x => x.id === id); if (!e) return;
@@ -384,7 +405,7 @@ function editSheet(id) {
   if (sel) sel.onchange = () => { const [c, x] = JSON.parse(sel.value); $('.disc', s).outerHTML = disc(iconOf(c, x), catColor(c)); };
   s.onclick = ev => {
     if (s.dataset.closing) return;
-    const b = ev.target.closest('[data-s]'), a = b && b.dataset.s; if (ev.target === s || a === 'no') return closeSheet();
+    const b = ev.target.closest('[data-s]'), a = b && b.dataset.s; if (a === 'no') return closeSheet();
     const f = $('form', s).elements;
     if (a === 'ok') {
       const amount = parseAmount(f.amount.value), date = f.date.value, time = f.time.value.slice(0, 5);
@@ -398,14 +419,14 @@ function editSheet(id) {
   };
   openSheet();
 }
-function openSheet() { const s = $('#sheet'); s.showModal(); s.focus(); s.scrollTop = 0; anim(s, [{ transform: 'translateY(calc(100% + 60px))' }, { transform: 'none' }], 280); }
+function openSheet(s = $('#sheet')) { s.showModal(); s.focus(); s.scrollTop = 0; anim(s, [{ transform: 'translateY(calc(100% + 60px))' }, { transform: 'none' }], 240); }
 // 清除全部：要按住一秒才會執行，手滑點到不會有事。
 function wipeSheet() {
   document.body.append($('#toast'));
   const s = $('#sheet');
   s.innerHTML = `<header><h2>清除所有資料</h2><button type="button" class="close" data-s="no" aria-label="取消">${ic('x')}</button></header>
     <div class="big out">${money(db.entries.length)} 筆</div><button type="button" class="save hold"><i></i><span>按住清除</span></button>`;
-  s.onclick = ev => { if (!s.dataset.closing && (ev.target === s || ev.target.closest('[data-s=no]'))) closeSheet(); };
+  s.onclick = ev => { if (!s.dataset.closing && ev.target.closest('[data-s=no]')) closeSheet(); };
   const b = $('.hold', s); let timer = 0;
   const stop = () => { clearTimeout(timer); timer = 0; b.classList.remove('on'); };
   const start = () => { if (timer || s.dataset.closing) return; b.classList.add('on'); timer = setTimeout(() => { stop(); closeSheet(wipe); }, 1000); };
@@ -418,7 +439,7 @@ function wipeSheet() {
 function wipe() {
   const before = db, wasBroken = broken; broken = false;
   if (!commit({ entries: [], cats: structuredClone(DEFAULT_CATS), catsV: CAT_CHANGES.length })) { broken = wasBroken; return; }
-  const reset = () => { draft = freshDraft(); render(); };
+  const reset = render;
   reset(); toast('已清除', wasBroken ? null : () => { if (commit(before)) reset(); });
 }
 const showMonth = () => tab === 'month' ? flip('.duo', render) : render();
@@ -478,7 +499,8 @@ const acts = {
     const x = +b.dataset.v * 40; enter(document.querySelectorAll('.cal,.mhead h1'), [{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], 0);
     enter(document.querySelectorAll('.dayl .swipe'), RISE); },
   day: b => { if (day === b.dataset.d) return; day = b.dataset.d; render(); enter(document.querySelectorAll('.dayl .swipe,.dayl .hint'), RISE); },
-  backfill: () => { draft = freshDraft('out', day); tab = 'add'; render(); },
+  backfill: () => openEntry(day),
+  shut: () => closeEntry(),
   peek: () => slideTo('stats'),
   delrow: b => removeEntry(b.closest('.swipe').dataset.id),
   group: b => { openCat = openCat === b.dataset.c ? null : b.dataset.c; folds('group', openCat); },
@@ -492,7 +514,8 @@ const acts = {
   copy: async b => { try { await navigator.clipboard.writeText(makeCSV(b.dataset.k).text); toast('已複製'); } catch { toast('沒有複製成功，請改用匯出 CSV'); } },
 };
 document.addEventListener('click', ev => {
-  const t = ev.target.closest('#tabs button');
+  if (ev.target.closest('#plus')) return openEntry();
+  const t = ev.target.closest('#tabs [data-tab]');
   if (t) {
     const was = tab, to = t.dataset.tab;
     if (isDuo(was) && isDuo(to)) { if (was === to) $(to === 'month' ? '.mon' : '.sta').scrollTo({ top: 0, behavior: 'smooth' }); else slideTo(to); return; }
@@ -501,7 +524,7 @@ document.addEventListener('click', ev => {
     if (was !== tab) arrive();
     return;
   }
-  const b = ev.target.closest('#view [data-a]'); if (!b) return;
+  const b = ev.target.closest('#view [data-a],#entry [data-a]'); if (!b) return;
   $('#toast').classList.remove('on'); // 開始下一步就收起提示，不擋住上方按鈕
   acts[b.dataset.a](b);
 });
@@ -519,21 +542,25 @@ document.addEventListener('keydown', ev => {
   if (ev.target.id === 'name' && ev.key === 'Enter' && !ev.isComposing) ev.target.blur(); });
 document.addEventListener('submit', ev => ev.preventDefault());
 // 從背景切回來時，依現在的時間重新推薦；已經開始輸入就不動。
+let today = nowAt().slice(0, 10), renew = false;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || $('#sheet').open) return;
-  if (tab === 'add' && !draft.amount && !draft.touched && !draft.name && !draft.date) { draft = freshDraft(draft.type); updateAdd(); }
+  if (document.hidden) { if (renew && !$('dialog[open]')) location.reload(); return; }
   if (swReg) swReg.update().catch(() => {});
+  if ($('#sheet').open) return;
+  const now = nowAt().slice(0, 10); // 隔天再打開時，回到今天
+  if (now !== today) { today = now; month = now.slice(0, 7); day = now; render(); }
+  if ($('#entry').open && !draft.amount && !draft.touched && !draft.name && !draft.date) { draft = freshDraft(draft.type); updateAdd(); }
 });
 
-document.querySelectorAll('#tabs button').forEach(b => b.insertAdjacentHTML('afterbegin', ic(b.dataset.i)));
+document.querySelectorAll('#tabs [data-i]').forEach(b => b.insertAdjacentHTML('afterbegin', ic(b.dataset.i)));
 load();
-draft = freshDraft(); month = nowAt().slice(0, 7); day = nowAt().slice(0, 10); exp = { month, year: month.slice(0, 4) };
+month = nowAt().slice(0, 7); day = nowAt().slice(0, 10); exp = { month, year: month.slice(0, 4) };
 render();
 if (broken) toast('讀不到原本的資料，已停止寫入');
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
-  // 新版裝好就換上；正在輸入或修改時不打斷，下次開啟再換。
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && tab === 'add' && !draft.amount && !draft.name && !draft.touched && !draft.date) location.reload(); });
+  // 新版裝好就換上：剛打開時直接換，已經在用了就等離開畫面再換。
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (performance.now() < 4000 && !$('dialog[open]')) location.reload(); else renew = true; });
 }

@@ -20,12 +20,13 @@
 <body>
 <main id="view"></main>
 <nav id="tabs">
-  <button data-tab="add" data-i="note-pencil" aria-label="記帳"></button>
   <button data-tab="month" data-i="calendar-blank" aria-label="月份"></button>
   <button data-tab="stats" data-i="chart-bar-horizontal" aria-label="統計"></button>
   <button data-tab="more" data-i="export" aria-label="匯出"></button>
+  <button id="plus" data-i="plus" aria-label="記一筆"></button>
 </nav>
 <div id="toast" role="status" aria-live="polite"></div>
+<dialog id="entry" class="add" tabindex="-1" autofocus></dialog>
 <dialog id="sheet" tabindex="-1" autofocus></dialog>
 <script src="icons.js"></script>
 <script src="logic.js"></script>
