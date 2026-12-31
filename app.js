@@ -125,12 +125,13 @@ function addView() {
   <header class="grip"><button class="close" data-a="shut" aria-label="取消">${ic('x')}</button><span class="what"></span><div class="seg"><i></i><button data-a="type" data-v="out">支出</button><button data-a="type" data-v="in">收入</button></div></header>
   <div class="amount grip"><output id="amt" aria-live="off"></output><span id="back"></span></div>
   <div class="fold" id="outonly"><div>
-    <div class="cats" style="--grow:${(192 * (db.cats.length - 1) / Math.max(120, innerWidth - 192)).toFixed(2)}">${db.cats.map(stripe).join('')}</div></div></div>
+    <div class="cats" style="--grow:${(OPEN_W * (db.cats.length - 1) / Math.max(120, innerWidth - OPEN_W)).toFixed(2)}">${db.cats.map(stripe).join('')}</div></div></div>
   <label class="field">${ic('pencil-simple')}<input id="name" maxlength="60" enterkeyhint="done" autocomplete="off"></label>
   <div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0'].map(key).join('')}<button data-a="del" aria-label="刪除一位">${ic('backspace')}</button></div>
   <button class="go" data-a="save">記下</button>`;
 }
 // 每個分類一條直色帶，點開就變寬，細項在裡面。
+const OPEN_W = 128; // 和 style.css 的 --w 一致
 const stripe = c => { const k = catColor(c.name); return `<div class="st" data-c="${esc(c.name)}" style="--k:${k};--on:${textOn(k)}"><button class="top" data-a="cat" data-c="${esc(c.name)}">${ic(catIcon(c.name))}<span>${esc(c.name)}</span><em>${esc(c.name)}</em></button>
   <div class="g" inert>${c.subs.map(s => `<button data-a="sub" data-s="${esc(s)}">${ic(subIcon(c.name, s))}${esc(s)}</button>`).join('')}</div></div>`; };
 const key = k => `<button class="k${k}" data-a="key" data-v="${k}">${k}</button>`;
@@ -173,6 +174,14 @@ const closeEntry = () => closeSheet(null, $('#entry'));
     g.d = Math.max(0, ev.clientY - g.y);
     if (!g.on) { if (g.d < 8 || g.d < Math.abs(ev.clientX - g.x)) return; g.on = true; try { s.setPointerCapture(ev.pointerId); } catch {} }
     s.style.transform = `translateY(${g.d}px)`; g.v = (g.d - (g.ld || 0)) / Math.max(1, ev.timeStamp - (g.lt || 0)); g.ld = g.d; g.lt = ev.timeStamp;
+  });
+  // 點空白處收回展開的色帶，選好的分類不變。空白處在手機上不一定有 click，所以看 pointer。
+  let tap = null;
+  const blank = ev => !ev.target.closest('button,.field') && ev.clientY >= s.getBoundingClientRect().top;
+  s.addEventListener('pointerdown', ev => { tap = ev.isPrimary && draft.open && blank(ev) ? { x: ev.clientX, y: ev.clientY } : null; });
+  s.addEventListener('pointerup', ev => {
+    if (tap && draft.open && blank(ev) && Math.hypot(ev.clientX - tap.x, ev.clientY - tap.y) < 10) { draft.open = null; updateAdd(); }
+    tap = null;
   });
   const end = ev => {
     if (!g || !ev.isPrimary) return;
@@ -524,7 +533,8 @@ document.addEventListener('click', ev => {
     if (was !== tab) arrive();
     return;
   }
-  const b = ev.target.closest('#view [data-a],#entry [data-a]'); if (!b) return;
+  const b = ev.target.closest('#view [data-a],#entry [data-a]');
+  if (!b) return;
   $('#toast').classList.remove('on'); // 開始下一步就收起提示，不擋住上方按鈕
   acts[b.dataset.a](b);
 });
