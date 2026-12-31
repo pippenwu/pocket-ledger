@@ -132,7 +132,7 @@ function addView() {
   <button class="go" data-a="save">記下</button>`;
 }
 // 每個分類一條直色帶，點開就變寬，細項在裡面。
-const OPEN_W = 128; // 和 style.css 的 --w 一致
+const OPEN_W = 180; // 和 style.css 的 --w 一致
 const stripe = c => { const k = catColor(c.name); return `<div class="st" data-c="${esc(c.name)}" style="--k:${k};--on:${textOn(k)}"><button class="top" data-a="cat" data-c="${esc(c.name)}">${ic(catIcon(c.name))}<span>${esc(c.name)}</span><em>${esc(c.name)}</em></button>
   <div class="g" inert>${c.subs.map(s => `<button data-a="sub" data-s="${esc(s)}">${ic(subIcon(c.name, s))}${esc(s)}</button>`).join('')}</div></div>`; };
 const key = k => `<button class="k${k}" data-a="key" data-v="${k}">${k}</button>`;
