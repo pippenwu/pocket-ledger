@@ -120,11 +120,7 @@ select{-webkit-appearance:none;appearance:none;color:var(--dim);background:url("
 .btns{display:flex;gap:8px;margin-top:8px}
 .btns button{flex:1;height:48px;border-radius:24px;font-weight:600}.btns .ic{margin-right:6px}
 .btns .pri{background:var(--ink);color:var(--light);font-weight:700}
-.tools{display:flex;justify-content:center;gap:8px;margin-top:22px}.tools button{height:44px;padding:0 14px;font-weight:600}
-.save.hold{position:relative;overflow:hidden;background:#ead5cd;color:var(--r);touch-action:none;-webkit-touch-callout:none}.hold:active{scale:1}
-.hold i{position:absolute;inset:0;background:var(--r);transform:scaleX(0);transform-origin:left;transition:transform .2s}.hold span{position:relative}
-.hold.on i{transform:none;transition:transform 1s linear}.hold.on{color:#fff}
-.foot{text-align:center;font-size:14px;margin-top:4px;padding:0}
+.foot{text-align:center;font-size:14px;margin-top:28px;padding:0}
 
 /* 修改：浮在畫面上的卡片 */
 dialog{margin:auto 12px calc(12px + env(safe-area-inset-bottom));width:auto;max-width:none;max-height:85dvh;overflow-y:auto;border:0;border-radius:28px;background:#fffdf8;color:inherit;padding:18px 20px 20px;box-shadow:0 18px 50px #1a130c59;outline:0}

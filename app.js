@@ -5,7 +5,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const money = n => (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('en-US');
 const nowAt = () => localStamp(new Date());
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const WEEK = '日一二三四五六';
+const WEEK = '一二三四五六日';
 
 let db = { entries: [], cats: structuredClone(DEFAULT_CATS), catsV: CAT_CHANGES.length };
 let broken = false;
@@ -19,7 +19,8 @@ function load() {
       db = d;
     }
   } catch { broken = true; return; } // 讀不出來就停止寫入，避免空帳本蓋掉原資料
-  const next = applyCatChanges(db, CAT_CHANGES);
+  let next = applyCatChanges(db, CAT_CHANGES);
+  if (next.entries.some(e => e.mock === true)) next = { ...next, entries: next.entries.filter(e => e.mock !== true) }; // 清掉試用時加入的範例
   if (next !== db) commit(next);
 }
 // 先寫入成功才換掉記憶體裡的資料，失敗時畫面和儲存內容仍一致。
@@ -234,7 +235,7 @@ function monthView() {
   const nets = {};
   for (const e of list) nets[dayOf(e)] = (nets[dayOf(e)] || 0) + (e.type === 'in' ? e.amount : -e.amount);
   const ds = list.filter(e => dayOf(e) === day).sort((a, b) => a.at < b.at ? 1 : -1);
-  let cells = '<span></span>'.repeat(firstWeekday(month));
+  let cells = '<span></span>'.repeat((firstWeekday(month) + 6) % 7);
   for (let i = 1; i <= daysIn(month); i++) {
     const k = `${month}-${pad(i)}`, s = nets[k], none = s === undefined;
     const text = none ? '' : Math.abs(s) >= 1e5 ? Math.round(Math.abs(s) / 1e4) + '萬' : plain(s);
@@ -436,28 +437,6 @@ function editSheet(id) {
   openSheet();
 }
 function openSheet(s = $('#sheet')) { s.showModal(); s.focus(); s.scrollTop = 0; anim(s, [{ transform: 'translateY(calc(100% + 60px))' }, { transform: 'none' }], 240); }
-// 清除全部：要按住一秒才會執行，手滑點到不會有事。
-function wipeSheet() {
-  document.body.append($('#toast'));
-  const s = $('#sheet');
-  s.innerHTML = `<header><h2>清除所有資料</h2><button type="button" class="close" data-s="no" aria-label="取消">${ic('x')}</button></header>
-    <div class="big out">${money(db.entries.length)} 筆</div><button type="button" class="save hold"><i></i><span>按住清除</span></button>`;
-  s.onclick = ev => { if (!s.dataset.closing && ev.target.closest('[data-s=no]')) closeSheet(); };
-  const b = $('.hold', s); let timer = 0;
-  const stop = () => { clearTimeout(timer); timer = 0; b.classList.remove('on'); };
-  const start = () => { if (timer || s.dataset.closing) return; b.classList.add('on'); timer = setTimeout(() => { stop(); closeSheet(wipe); }, 1000); };
-  b.onpointerdown = start; b.onpointerup = b.onpointerleave = b.onpointercancel = b.onblur = stop;
-  b.onkeydown = ev => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); start(); } }; b.onkeyup = stop;
-  b.oncontextmenu = ev => ev.preventDefault();
-  s.onclose = stop;
-  openSheet();
-}
-function wipe() {
-  const before = db, wasBroken = broken; broken = false;
-  if (!commit({ entries: [], cats: structuredClone(DEFAULT_CATS), catsV: CAT_CHANGES.length })) { broken = wasBroken; return; }
-  const reset = render;
-  reset(); toast('已清除', wasBroken ? null : () => { if (commit(before)) reset(); });
-}
 const showMonth = () => tab === 'month' ? flip('.duo', render) : render();
 function parseAmount(v) {
   const t = v.trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248)).replace(/[,，]/g, '');
@@ -477,7 +456,6 @@ function moreView() {
   <section><h2>年度總表</h2>
     <select id="exy" aria-label="總表年份">${years.map(y => `<option ${y === exp.year ? 'selected' : ''}>${y}</option>`).join('')}</select>
     <div class="btns"><button data-a="copy" data-k="year">${ic('copy-simple')}複製</button><button class="pri" data-a="share" data-k="year">${ic('export')}CSV</button></div></section>
-  <div class="tools"><button data-a="mock">${db.entries.some(e => e.mock) ? '移除範例資料' : '加入範例資料'}</button><button class="out" data-a="wipe">清除所有資料</button></div>
   <p class="hint foot">刪除圖示會一併刪除所有資料。</p>`;
 }
 function makeCSV(k) {
@@ -520,12 +498,6 @@ const acts = {
   peek: () => slideTo('stats'),
   delrow: b => removeEntry(b.closest('.swipe').dataset.id),
   group: b => { openCat = openCat === b.dataset.c ? null : b.dataset.c; folds('group', openCat); },
-  mock: b => { // 範例都帶 mock 標記，移除時只刪這些
-    const had = db.entries.some(e => e.mock), rest = db.entries.filter(e => !e.mock);
-    if (!setEntries(had ? rest : [...rest, ...mockEntries(db.cats, nowAt())])) return;
-    render(); anim($('[data-a=mock]'), RISE); toast(had ? '已移除範例資料' : '已加入範例資料');
-  },
-  wipe: () => wipeSheet(),
   share: b => share(b.dataset.k),
   copy: async b => { try { await navigator.clipboard.writeText(makeCSV(b.dataset.k).text); toast('已複製'); } catch { toast('沒有複製成功，請改用匯出 CSV'); } },
 };
