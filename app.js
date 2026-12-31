@@ -140,12 +140,12 @@ function addView() {
     <div class="cats" style="--grow:${(OPEN_W * (db.cats.length - 1) / Math.max(120, innerWidth - OPEN_W)).toFixed(2)}">${db.cats.map(stripe).join('')}</div></div></div>
   <label class="field">${ic('pencil-simple')}<input id="name" maxlength="60" enterkeyhint="done" autocomplete="off"></label>
   <div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0'].map(key).join('')}<button data-a="del" aria-label="刪除一位">${ic('backspace')}</button></div>
-  <button class="go" data-a="save">記下</button>`;
+  <button class="pull" data-a="pull"><span class="cue"><i>${ic('caret-up')}${ic('check')}</i>記下</span></button>`;
 }
 // 每個分類一條直色帶，點開就變寬，細項在裡面。
 const OPEN_W = 180; // 和 style.css 的 --w 一致
 const stripe = c => { const k = catColor(c.name); return `<div class="st" data-c="${esc(c.name)}" style="--k:${k};--on:${textOn(k)}"><button class="top" data-a="cat" data-c="${esc(c.name)}">${ic(catIcon(c.name))}<span>${esc(c.name)}</span><em>${esc(c.name)}</em></button>
-  <div class="g" inert>${c.subs.map(s => `<button data-a="sub" data-s="${esc(s)}">${ic(subIcon(c.name, s))}${esc(s)}</button>`).join('')}</div></div>`; };
+  <div class="g${c.subs.length > 9 ? ' many' : ''}" inert>${c.subs.map(s => `<button data-a="sub" data-s="${esc(s)}">${ic(subIcon(c.name, s))}${esc(s)}</button>`).join('')}</div></div>`; };
 const key = k => `<button class="k${k}" data-a="key" data-v="${k}">${k}</button>`;
 // 只改有變動的部分，不重畫整頁，動畫才能接得起來。
 function updateAdd(move = true) {
@@ -178,14 +178,30 @@ function openEntry(date = null) {
 }
 const closeEntry = () => closeSheet(null, $('#entry'));
 {
-  const s = $('#entry'); let g = null; // 從上半部往下拉就收起
+  // 整頁往上拉，底下的色塊露出來，拉過 PULL 放開就記下；從上半部往下拉就收起。
+  // 鍵盤上打字時手指難免滑一點，所以要明顯往上拉才算；沒拉多少就放開，仍算按到那顆鍵。
+  const s = $('#entry'), PULL = 84; let g = null;
+  const lift = d => { s.style.transform = d ? `translateY(${d}px)` : ''; s.style.setProperty('--d', Math.max(0, -d) + 'px'); };
   s.addEventListener('cancel', ev => { ev.preventDefault(); closeEntry(); });
-  s.addEventListener('pointerdown', ev => { g = ev.isPrimary && !s.dataset.closing && ev.target.closest('.grip') ? { x: ev.clientX, y: ev.clientY, d: 0 } : null; });
+  s.addEventListener('pointerdown', ev => {
+    g = ev.isPrimary && !s.dataset.closing && ev.clientY >= s.getBoundingClientRect().top && !ev.target.closest('.g.many')
+      ? { x: ev.clientX, y: ev.clientY, d: 0, grip: ev.target.closest('.grip'), btn: ev.target.closest('.pad button') } : null;
+    if (g) s.getAnimations().forEach(a => a.cancel());
+  });
   s.addEventListener('pointermove', ev => {
     if (!g || !ev.isPrimary) return;
-    g.d = Math.max(0, ev.clientY - g.y);
-    if (!g.on) { if (g.d < 8 || g.d < Math.abs(ev.clientX - g.x)) return; g.on = true; try { s.setPointerCapture(ev.pointerId); } catch {} }
-    s.style.transform = `translateY(${g.d}px)`; g.v = (g.d - (g.ld || 0)) / Math.max(1, ev.timeStamp - (g.lt || 0)); g.ld = g.d; g.lt = ev.timeStamp;
+    const dy = ev.clientY - g.y, dx = Math.abs(ev.clientX - g.x);
+    if (!g.on) {
+      if (Math.max(Math.abs(dy), dx) < 12) return;
+      if (Math.abs(dy) < dx || (dy > 0 && !g.grip)) { g = null; return; }
+      g.on = dy < 0 ? 'up' : 'down'; try { s.setPointerCapture(ev.pointerId); } catch {}
+      if (document.activeElement === $('#name')) $('#name').blur(); // 收起鍵盤，才看得到底下
+    }
+    if (g.on === 'up') {
+      const d = Math.max(0, -dy - 12); g.d = d <= PULL + 20 ? d : PULL + 20 + (d - PULL - 20) * .3;
+      lift(-g.d); s.classList.toggle('armed', g.d >= PULL && canSave());
+    } else { g.d = Math.max(0, dy); lift(g.d); }
+    g.v = (g.d - (g.ld || 0)) / Math.max(1, ev.timeStamp - (g.lt || 0)); g.ld = g.d; g.lt = ev.timeStamp;
   });
   // 點空白處收回展開的色帶，選好的分類不變。空白處在手機上不一定有 click，所以看 pointer。
   let tap = null;
@@ -197,15 +213,19 @@ const closeEntry = () => closeSheet(null, $('#entry'));
   });
   const end = ev => {
     if (!g || !ev.isPrimary) return;
-    const { on, d, v, lt } = g; g = null; if (!on) return;
+    const { on, d, v, lt, btn } = g, up = ev.type === 'pointerup'; g = null; if (!on) return;
+    s.classList.remove('armed');
+    if (on === 'down' && up && (d > 110 || v > .5 && ev.timeStamp - lt < 80)) { muteUntil = performance.now() + 80; return closeEntry(); }
+    if (on === 'up' && up && d >= PULL && save()) { muteUntil = performance.now() + 80; return; }
+    lift(0); anim(s, [{ transform: `translateY(${on === 'up' ? -d : d}px)` }, { transform: 'none' }], 240);
+    if (on === 'up' && up && btn && d < 14) btn.click();
     muteUntil = performance.now() + 80;
-    if (ev.type === 'pointerup' && (d > 110 || v > .5 && ev.timeStamp - lt < 80)) return closeEntry();
-    s.style.transform = ''; anim(s, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], 220);
   };
   s.addEventListener('pointerup', end); s.addEventListener('pointercancel', end);
 }
 // 每個數字各自一格：新數字升上來，其餘滑到新位置。
 function showAmount(move = true) {
+  $('#entry').classList.toggle('ready', canSave());
   const o = $('#amt'), text = money(+draft.amount || 0), zero = !draft.amount;
   if (o.dataset.t === text && o.classList.contains('zero') === zero) return;
   const wasZero = o.classList.contains('zero'), cells = [...o.children];
@@ -223,16 +243,18 @@ function showAmount(move = true) {
     else { const dx = x - c.getBoundingClientRect().left; if (dx) anim(c, [{ transform: `translateX(${dx}px)` }, { transform: 'none' }], 180); }
   }
 }
+const canSave = () => +draft.amount > 0 && (draft.type === 'in' || !!draft.cat);
 function save() {
   const d = draft, amount = +d.amount;
-  if (!amount) return toast('先輸入金額');
-  if (d.type === 'out' && !d.cat) return toast('先選一個分類');
+  if (!amount) { toast('先輸入金額'); return false; }
+  if (d.type === 'out' && !d.cat) { toast('先選一個分類'); return false; }
   const at = nowAt();
   const e = { id: newId(), type: d.type, amount, cat: d.type === 'in' ? '收入' : d.cat, sub: d.type === 'in' ? '' : d.sub, name: d.name.trim(), at: d.date || at };
   if (d.date) e.manual = true; // 補記只有日期，沒有時間，也不拿來學習推薦
-  if (!setEntries([...db.entries, e])) return;
-  closeEntry(); showMonth();
+  if (!setEntries([...db.entries, e])) return false;
+  closeSheet(null, $('#entry'), true); showMonth();
   toast(`已記下 ${e.sub || e.cat} ${money(amount)}`, () => { if (setEntries(db.entries.filter(x => x.id !== e.id))) showMonth(); });
+  return true;
 }
 
 /* ---------- 月份 ---------- */
@@ -352,17 +374,18 @@ document.addEventListener('click', ev => { if (performance.now() < muteUntil) { 
   });
   const end = ev => {
     if (!g || !ev.isPrimary) return;
-    const { on, d } = g; g = null; if (!on) return;
+    const { on, d } = g; g = null;
+    if (!on) { // 手機上點一般區塊不一定有 click，所以在這裡把點按轉給底下的按鈕
+      if (ev.type !== 'pointerup' || ev.target.closest('button')) return;
+      t.classList.remove('on');
+      const u = document.elementFromPoint(ev.clientX, ev.clientY); if (u && !t.contains(u)) { u.focus?.(); u.click?.(); }
+      muteUntil = performance.now() + 120; return;
+    }
     muteUntil = performance.now() + 80; t.style.transition = '';
     if (d < -14 && ev.type === 'pointerup') { t.style.transform = 'translateY(-90px)'; t.classList.remove('on'); }
     else { t.style.transform = ''; toastTimer = setTimeout(() => t.classList.remove('on'), 2500); }
   };
   t.addEventListener('pointerup', end); t.addEventListener('pointercancel', end);
-  t.addEventListener('click', ev => {
-    if (ev.target.closest('button')) return;
-    ev.stopPropagation(); t.classList.remove('on');
-    const u = document.elementFromPoint(ev.clientX, ev.clientY); if (u && !t.contains(u)) { u.focus?.(); u.click?.(); }
-  });
 }
 
 /* ---------- 統計 ---------- */
@@ -408,7 +431,7 @@ function arrive() {
     enter(document.querySelectorAll('.mhead,.mon>*,.sta>.net'), [{ opacity: 0 }, { opacity: 1 }], 0);
     anim($('.bands'), [{ transform: `translateX(${tab === 'month' ? '20px' : '100%'})` }, { transform: 'none' }], 320);
     if (tab === 'month') anim($('#plus'), [{ transform: 'scale(0)' }, { transform: 'none' }], 240, 80);
-  } else enter(document.querySelectorAll('#view>:not(.go)'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 0);
+  } else enter(document.querySelectorAll('#view>*'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 0);
 }
 // 換月份：色塊留在原位，新舊交疊淡換。
 function fadeBands(change) {
@@ -418,11 +441,11 @@ function fadeBands(change) {
   Object.assign(old.style, { position: 'absolute', margin: 0, left: 0, right: 0, top: now.offsetTop + 'px', height: now.offsetHeight + 'px', pointerEvents: 'none' });
   now.after(old); old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).onfinish = () => old.remove();
 }
-function closeSheet(then, s = $('#sheet')) {
+function closeSheet(then, s = $('#sheet'), up = false) { // up：記下時順著手勢往上送出
   if (!s.open || s.dataset.closing) return;
-  const from = s.style.transform || 'none', end = () => { delete s.dataset.closing; s.style.transform = ''; s.close(); if (then) then(); };
+  const from = s.style.transform || 'none', end = () => { delete s.dataset.closing; s.style.transform = ''; s.style.removeProperty('--d'); s.close(); if (then) then(); };
   s.dataset.closing = '1'; if (calm.matches) return end();
-  s.animate([{ transform: from }, { transform: 'translateY(calc(100% + 60px))' }], { duration: 160, easing: 'ease-in', fill: 'none' }).onfinish = end;
+  s.animate([{ transform: from }, { transform: up ? 'translateY(calc(-100% - 420px))' : 'translateY(calc(100% + 60px))' }], { duration: up ? 260 : 160, easing: 'ease-in', fill: 'none' }).onfinish = end;
 }
 function editSheet(id) {
   const e = db.entries.find(x => x.id === id); if (!e) return;
@@ -507,7 +530,8 @@ const acts = {
   sub: b => { draft.sub = draft.sub === b.dataset.s ? '' : b.dataset.s; draft.touched = true; updateAdd(); },
   key: b => { const v = (draft.amount + b.dataset.v).replace(/^0+/, ''); if (v.length <= 9) draft.amount = v; showAmount(); },
   del: () => { draft.amount = draft.amount.slice(0, -1); showAmount(); },
-  save,
+  // 只是點一下：整頁跳一下示範要往上拉。鍵盤和螢幕報讀沒辦法拉，按下就直接記。
+  pull: (b, ev) => { if (!ev.detail) return save(); anim($('#entry'), [{ transform: 'none' }, { transform: 'translateY(-46px)', offset: .45 }, { transform: 'none' }], 460); },
   mon: b => { month = shiftMonth(month, +b.dataset.v); const t = nowAt(); day = t.startsWith(month) ? t.slice(0, 10) : null; openCat = null; fadeBands(render); $('.each').scrollTop = 0; anim($('.cards'), [{ opacity: 0 }, { opacity: 1 }], 240);
     const x = +b.dataset.v * 40; enter(document.querySelectorAll('.cal,.mhead h1'), [{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], 0);
     enter(document.querySelectorAll('.dayl .swipe'), RISE); },
@@ -534,7 +558,7 @@ document.addEventListener('click', ev => {
   const b = ev.target.closest('#view [data-a],#entry [data-a]');
   if (!b) return;
   $('#toast').classList.remove('on'); // 開始下一步就收起提示，不擋住上方按鈕
-  acts[b.dataset.a](b);
+  acts[b.dataset.a](b, ev);
 });
 document.addEventListener('input', ev => {
   if (ev.target.id === 'name') draft.name = ev.target.value;
