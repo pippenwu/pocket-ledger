@@ -1,5 +1,5 @@
-:root{--bg:#f3f5f4;--card:#fff;--ink:#17211d;--dim:#5e6b65;--line:#dde3e0;--on:#17211d;--onink:#fff;--pos:#1f7a4d;--neg:#b93a26;--bar:#a9c9b8;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#121715;--card:#1d2421;--ink:#edf2ef;--dim:#9aa8a1;--line:#303a35;--on:#edf2ef;--onink:#121715;--pos:#6fcf9b;--neg:#f08a76;--bar:#3c5e4d}}
+:root{--bg:#f3f5f4;--card:#fff;--ink:#17211d;--dim:#5e6b65;--line:#dde3e0;--on:#17211d;--onink:#fff;--pos:#1f7a4d;--neg:#b93a26;--bar:#a9c9b8;--tint:#dcebe3;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#121715;--card:#1d2421;--ink:#edf2ef;--dim:#9aa8a1;--line:#303a35;--on:#edf2ef;--onink:#121715;--pos:#6fcf9b;--neg:#f08a76;--bar:#3c5e4d;--tint:#22372d}}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{display:flex;flex-direction:column;height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,"PingFang TC",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;padding-top:env(safe-area-inset-top)}
@@ -14,14 +14,16 @@ main{flex:1;min-height:0;overflow-y:auto;padding:8px 16px 16px;-webkit-overflow-
 #tabs [aria-current=page]{color:var(--ink);font-weight:700}
 header{display:flex;align-items:center;justify-content:space-between;min-height:40px;gap:8px}
 .hint{color:var(--dim);font-size:14px;margin:4px 0 10px}
-.seg{display:flex;background:var(--line);border-radius:10px;padding:2px}
-.seg button{padding:0 18px;height:34px;border-radius:8px}
-.seg [aria-pressed=true]{background:var(--card);font-weight:700}
+.seg{position:relative;display:flex;background:var(--line);border-radius:10px;padding:2px}
+.seg i{position:absolute;inset:2px 50% 2px 2px;border-radius:8px;background:var(--card);transition:transform .22s cubic-bezier(.2,.8,.2,1)}.seg.in i{transform:translateX(100%)}
+.seg button{position:relative;width:68px;height:34px;border-radius:8px}
+.seg [aria-pressed=true]{font-weight:700}
 .chip{flex:none;height:36px;padding:0 14px;border:1px solid var(--line);background:var(--card);border-radius:18px;font-size:15px;white-space:nowrap}
 .chip.on{background:var(--on);color:var(--onink);border-color:var(--on)}
 .add{display:flex;flex-direction:column;gap:8px;padding-bottom:10px}
 .add>*{flex:none}
-.amount{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:auto}
+.amount{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:auto;position:relative}
+.amount span span,.amount output span{display:inline-block}
 .amount .what{color:var(--dim);white-space:nowrap}
 .amount output{font-size:46px;font-weight:700;line-height:1.1;letter-spacing:-.02em}
 .amount .zero{color:var(--dim);opacity:.5}
@@ -67,3 +69,26 @@ dialog label{display:block;margin-top:12px;font-size:14px;color:var(--dim)}dialo
 #toast.on{opacity:1;visibility:visible}#toast button{font-weight:700;height:48px;text-decoration:underline}
 @media(max-height:640px){.add{gap:6px}.cats button{height:48px}.amount output{font-size:36px}}
 @media(min-width:560px){main,#tabs{width:100%;max-width:480px;margin-inline:auto}}
+/* 推薦：淺綠方塊帶圖示，和下面白色圓角的細項區分 */
+.sug{display:flex;align-items:center;gap:8px;margin-right:-16px}
+.sug>span{flex:none;font-size:13px;color:var(--dim)}
+.sug .row{flex:1;min-width:0;margin:0;padding:0 16px 0 0;gap:6px}
+.sug button{flex:none;height:36px;padding:0 10px;border-radius:9px;background:var(--tint);font-size:15px;white-space:nowrap}
+.sug [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--pos);font-weight:600}
+/* 細項的位置固定留著，出現時不會把其他按鈕推開 */
+.slot{position:relative;height:36px}
+#outonly>div{display:flex;flex-direction:column;gap:8px;margin:0 -16px;padding:0 16px}
+#outonly{margin:0 -16px;padding:0 16px}
+.fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .24s cubic-bezier(.2,.8,.2,1),opacity .18s}
+.fold.open{grid-template-rows:1fr;opacity:1}
+.fold>*{min-height:0;overflow:hidden}.fold:not(.open)>*{padding-top:0;padding-bottom:0}
+.net p b{font-weight:400}.bar u{transform-origin:left}
+button{transition:background-color .15s,box-shadow .15s,color .15s,border-color .15s,scale .12s}
+button:active{scale:.96}
+.cal button:active,.item:active,.bar:active{scale:1;background:var(--line)}
+#toast{transform:translateY(-10px);transition:opacity .18s,transform .22s cubic-bezier(.2,.8,.2,1),visibility 0s .18s}
+#toast.on{transform:none;transition-delay:0s}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+#toast{pointer-events:none}#toast.on button{pointer-events:auto}
+.amount output{white-space:nowrap}.amount .long{font-size:32px}
+.amount .what{min-width:0;overflow:hidden;text-overflow:ellipsis}
