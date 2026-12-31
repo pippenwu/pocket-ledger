@@ -17,9 +17,9 @@ i{font-style:normal}h1{font-size:17px;font-weight:700}h2{font-size:17px;font-wei
 main{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px 22px 16px;-webkit-overflow-scrolling:touch}
 #tabs{position:relative;display:flex;padding-bottom:env(safe-area-inset-bottom)}
 .retone .add .go{transition:background-color .25s}
-#tabs button{flex:1;height:56px;color:var(--dim)}
-#tabs .ic{width:27px;height:27px}
-#tabs [aria-current=page]{color:var(--ink)}
+#tabs button{flex:1;height:56px;display:grid;justify-items:center;align-content:center;gap:2px;color:var(--dim);font-size:11px;font-weight:500;line-height:1.2}
+#tabs .ic{width:25px;height:25px}
+#tabs [aria-current=page]{color:var(--ink);font-weight:700}
 /* 記一筆：浮在內容上面。滑到統計時跟著縮掉，不擋住數字 */
 #plus{position:fixed;z-index:20;right:36px;bottom:calc(env(safe-area-inset-bottom) + 74px);display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--ink);color:var(--light);box-shadow:0 8px 22px #1a130c59,0 2px 5px #1a130c40;transform:scale(calc(1 - var(--p)))}
 #plus .ic{width:26px;height:26px}.slide~#plus{transition:transform .28s var(--ease),scale .12s}.on-more #plus{display:none}
