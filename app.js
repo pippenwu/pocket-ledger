@@ -77,8 +77,6 @@ function place(slide = true) {
 }
 function slideTo(t) {
   tab = t;
-  if (t === 'month' && openCat) { openCat = null; folds('group', null); }
-  if (t === 'month') $('.sta').scrollTop = 0;
   place();
 }
 
@@ -217,9 +215,9 @@ function monthView() {
 }
 function rowView(e) {
   const inn = e.type === 'in', where = inn ? '收入' : e.cat + (e.sub ? '・' + e.sub : ''), title = e.name || (inn ? '收入' : e.sub || e.cat);
-  const small = [timeOf(e), title === where ? '' : where].filter(Boolean).join('　');
+  const small = title === where ? '' : e.name || inn ? where : e.cat;
   return `<div class="swipe" data-k="${esc(e.id)}" data-id="${esc(e.id)}"><span class="under ed">${ic('pencil-simple')}修改</span><button class="under rm" data-a="delrow" tabindex="-1" aria-label="刪除 ${esc(title)}">${ic('trash')}刪除</button>
-    <div class="item" tabindex="0" role="group" aria-label="${esc(title)} ${money(e.amount)}，按 Enter 修改">${disc(inn ? 'hand-coins' : iconOf(e.cat, e.sub), inn ? 'var(--g)' : catColor(e.cat))}<span>${esc(title)}${small ? `<small>${esc(small)}</small>` : ''}</span><b class="${e.type}">${signed(inn ? e.amount : -e.amount)}</b></div></div>`;
+    <div class="item" tabindex="0" role="group" aria-label="${esc(title)} ${money(e.amount)}，按 Enter 修改">${disc(inn ? 'hand-coins' : iconOf(e.cat, e.sub), inn ? 'var(--g)' : catColor(e.cat))}<span>${esc(title)}<small>${esc(small)}</small></span><b class="${e.type}">${signed(inn ? e.amount : -e.amount)}<small>${timeOf(e)}</small></b></div></div>`;
 }
 function removeEntry(id) {
   const e = db.entries.find(x => x.id === id);
@@ -346,9 +344,21 @@ function tweenNet() {
   };
   step(t0);
 }
-const growBars = () => {
-  enter(document.querySelectorAll('.band'), tab === 'month' ? [{ transform: 'translateX(24px)' }, { transform: 'none' }] : [{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 30);
-};
+// 進到別的分頁：文字淡入，色塊整片一起動，不逐條移動，也不和分頁列分開。
+function arrive() {
+  if (isDuo(tab)) {
+    enter(document.querySelectorAll('.mhead,.mon>*,.sta>.net'), [{ opacity: 0 }, { opacity: 1 }], 0);
+    anim($('.bands'), [{ transform: `translateX(${tab === 'month' ? '20px' : '100%'})` }, { transform: 'none' }], 320);
+  } else enter(document.querySelectorAll('#view>:not(.go)'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 0);
+}
+// 換月份：色塊留在原位，新舊交疊淡換。
+function fadeBands(change) {
+  const old = $('.bands')?.cloneNode(true); change();
+  const now = $('.bands'); if (!old || !now || calm.matches) return;
+  old.inert = true; old.setAttribute('aria-hidden', 'true'); old.querySelectorAll('[data-k]').forEach(e => e.removeAttribute('data-k'));
+  Object.assign(old.style, { position: 'absolute', margin: 0, left: 0, right: 0, top: now.offsetTop + 'px', height: now.offsetHeight + 'px', pointerEvents: 'none' });
+  now.after(old); old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }).onfinish = () => old.remove();
+}
 function closeSheet(then) {
   const s = $('#sheet'); if (s.dataset.closing) return;
   const end = () => { delete s.dataset.closing; s.close(); if (then) then(); };
@@ -454,7 +464,7 @@ function folds(kind, open) {
   });
 }
 const acts = {
-  type: b => { const { amount, name, date } = draft; if (b.dataset.v === draft.type) return; draft = { ...freshDraft(b.dataset.v, date), amount, name }; updateAdd(); },
+  type: b => { const { amount, name, date } = draft; if (b.dataset.v === draft.type) return; draft = { ...freshDraft(b.dataset.v, date), amount, name }; document.body.classList.add('retone'); updateAdd(); setTimeout(() => document.body.classList.remove('retone'), 300); },
   cleardate: () => { draft.date = null; updateAdd(); },
   cat: b => {
     const c = b.dataset.c, shut = draft.open === c;
@@ -464,9 +474,9 @@ const acts = {
   key: b => { const v = (draft.amount + b.dataset.v).replace(/^0+/, ''); if (v.length <= 9) draft.amount = v; showAmount(); },
   del: () => { draft.amount = draft.amount.slice(0, -1); showAmount(); },
   save,
-  mon: b => { month = shiftMonth(month, +b.dataset.v); const t = nowAt(); day = t.startsWith(month) ? t.slice(0, 10) : null; openCat = null; render();
+  mon: b => { month = shiftMonth(month, +b.dataset.v); const t = nowAt(); day = t.startsWith(month) ? t.slice(0, 10) : null; openCat = null; fadeBands(render);
     const x = +b.dataset.v * 40; enter(document.querySelectorAll('.cal,.mhead h1'), [{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], 0);
-    enter(document.querySelectorAll('.dayl .swipe'), RISE); growBars(); },
+    enter(document.querySelectorAll('.dayl .swipe'), RISE); },
   day: b => { if (day === b.dataset.d) return; day = b.dataset.d; render(); enter(document.querySelectorAll('.dayl .swipe,.dayl .hint'), RISE); },
   backfill: () => { draft = freshDraft('out', day); tab = 'add'; render(); },
   peek: () => slideTo('stats'),
@@ -488,7 +498,7 @@ document.addEventListener('click', ev => {
     if (isDuo(was) && isDuo(to)) { if (was === to) $(to === 'month' ? '.mon' : '.sta').scrollTo({ top: 0, behavior: 'smooth' }); else slideTo(to); return; }
     tab = to; if (isDuo(tab)) { const n = nowAt(); month = n.slice(0, 7); day = n.slice(0, 10); openCat = null; }
     render(); $('#view').scrollTop = 0;
-    if (was !== tab) { anim($('#view'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 180); if (isDuo(tab)) growBars(); }
+    if (was !== tab) arrive();
     return;
   }
   const b = ev.target.closest('#view [data-a]'); if (!b) return;
