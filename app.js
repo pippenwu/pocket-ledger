@@ -7,7 +7,7 @@ const nowAt = () => localStamp(new Date());
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const WEEK = '日一二三四五六';
 
-let db = { entries: [], cats: structuredClone(DEFAULT_CATS) };
+let db = { entries: [], cats: structuredClone(DEFAULT_CATS), catsV: CAT_CHANGES.length };
 let broken = false;
 function load() {
   let raw = null;
@@ -18,7 +18,9 @@ function load() {
       if (!Array.isArray(d.entries) || !Array.isArray(d.cats)) throw new Error('format');
       db = d;
     }
-  } catch { broken = true; } // 讀不出來就停止寫入，避免空帳本蓋掉原資料
+  } catch { broken = true; return; } // 讀不出來就停止寫入，避免空帳本蓋掉原資料
+  const next = applyCatChanges(db, CAT_CHANGES);
+  if (next !== db) commit(next);
 }
 // 先寫入成功才換掉記憶體裡的資料，失敗時畫面和儲存內容仍一致。
 function commit(next) {
@@ -27,10 +29,9 @@ function commit(next) {
   db = next; return true;
 }
 const setEntries = entries => commit({ ...db, entries });
-const setCats = cats => commit({ ...db, cats });
 
 let tab = 'add', toastTimer, swReg;
-let draft, month, day, openCat = null, manageCat = null, exp;
+let draft, month, day, openCat = null, exp;
 function freshDraft(type = 'out', date = null) {
   const d = { type, amount: '', cat: '', sub: '', name: '', date, touched: false, open: null }; // open：點開細項的分類
   if (type === 'out') pick(d);
@@ -135,7 +136,7 @@ function updateAdd(move = true) {
     if (move) enter(subs.children, [{ opacity: 0, transform: 'translateY(-10px) scale(.92)' }, { opacity: 1, transform: 'none' }], 24);
   }
   for (const b of subs.children) { const on = b.dataset.s === d.sub; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
-  const name = $('#name'); name.placeholder = out ? '名稱（可不填）' : '來源（可不填）';
+  const name = $('#name'); name.placeholder = out ? '名稱' : '來源';
   if (name.value !== d.name) name.value = d.name;
   showAmount(move);
 }
@@ -191,7 +192,7 @@ function monthView() {
     <p>收入 <b data-to="${t.inc}">${money(t.inc)}</b><br>支出 <b data-to="${t.out}">${money(t.out)}</b></p></section>
   <div class="cal">${[...WEEK].map(w => `<em>${w}</em>`).join('')}${cells}</div>
   ${day ? `<section class="dayl"><div class="h"><h2>${+day.slice(5, 7)} 月 ${+day.slice(8)} 日</h2><button class="link" data-a="backfill">${ic('plus')}補記這天</button></div>
-    ${ds.length ? ds.map(rowView).join('') + '<p class="hint tip">右滑修改，左滑刪除</p>' : '<p class="hint">這天沒有紀錄。</p>'}</section>` : ''}`;
+    ${ds.length ? ds.map(rowView).join('') : '<p class="hint">沒有紀錄</p>'}</section>` : ''}`;
 }
 function rowView(e) {
   const inn = e.type === 'in', where = inn ? '收入' : e.cat + (e.sub ? '・' + e.sub : ''), title = e.name || (inn ? '收入' : e.sub || e.cat);
@@ -248,7 +249,7 @@ function statsView() {
   return `${monthHead()}
   <section class="net flat"><span>支出合計</span><strong data-to="${t.out}">${money(t.out)}</strong></section>
   <section class="groups">${groups.length ? groups.map(g => `<div data-k="${esc(g.cat)}"><button class="bar" data-a="group" data-c="${esc(g.cat)}" aria-expanded="${openCat === g.cat}">${ic(catIcon(g.cat))}<span>${esc(g.cat)}<small>${Math.round(g.sum / t.out * 100)}%</small></span><b>${money(g.sum)}</b>${ic('caret-down')}<u style="width:${Math.max(1, g.sum / max * 100)}%"></u></button>
-    <div class="fold ${openCat === g.cat ? 'open' : ''}" ${openCat === g.cat ? '' : 'inert'}><ul>${[...g.subs].sort((a, b) => b[1] - a[1]).map(([s, v]) => `<li>${ic(s === '未分細項' ? catIcon(g.cat) : subIcon(g.cat, s))}<span>${esc(s)}</span><b>${money(v)}</b></li>`).join('')}</ul></div></div>`).join('') : '<p class="hint">這個月還沒有支出。</p>'}</section>`;
+    <div class="fold ${openCat === g.cat ? 'open' : ''}" ${openCat === g.cat ? '' : 'inert'}><ul>${[...g.subs].sort((a, b) => b[1] - a[1]).map(([s, v]) => `<li>${ic(s === '未分細項' ? catIcon(g.cat) : subIcon(g.cat, s))}<span>${esc(s)}</span><b>${money(v)}</b></li>`).join('')}</ul></div></div>`).join('') : '<p class="hint">沒有支出</p>'}</section>`;
 }
 // 金額從上次看到的數字跑到新的數字。
 const shown = {}; let tweenId = 0;
@@ -283,7 +284,7 @@ function editSheet(id) {
     <label>金額<input name="amount" inputmode="numeric" value="${e.amount}"></label>
     ${out ? `<label>分類<select name="cat">${opts.map(o => `<option value="${esc(JSON.stringify(o))}" ${o[0] === e.cat && o[1] === (e.sub || '') ? 'selected' : ''}>${esc(o[0] + (o[1] ? '・' + o[1] : ''))}</option>`).join('')}</select></label>` : ''}
     <label>名稱<input name="name" maxlength="60" value="${esc(e.name)}"></label>
-    <div class="two"><label>日期<input name="date" type="date" value="${dayOf(e)}"></label><label>時間（可不填）<input name="time" type="time" value="${timeOf(e)}"></label></div>
+    <div class="two"><label>日期<input name="date" type="date" value="${dayOf(e)}"></label><label>時間<input name="time" type="time" value="${timeOf(e)}"></label></div>
     <div class="btns"><button type="button" data-s="no">取消</button><button type="button" class="pri" data-s="ok">儲存</button></div></form>`;
   s.onclick = ev => {
     if (s.dataset.closing) return;
@@ -302,44 +303,26 @@ function editSheet(id) {
   openSheet();
 }
 function openSheet() { const s = $('#sheet'); s.showModal(); s.scrollTop = 0; anim(s, [{ transform: 'translateY(100%)' }, { transform: 'none' }], 280); }
-function iconSheet(title, now, done) {
-  document.body.append($('#toast'));
-  const s = $('#sheet');
-  s.innerHTML = `<h2>${esc(title)}</h2><div class="icons">${PICKABLE.map(k => `<button data-i="${k}" aria-pressed="${k === now}" aria-label="${k}">${ic(k)}</button>`).join('')}</div><div class="btns"><button data-s="no">取消</button></div>`;
-  s.onclick = ev => {
-    if (s.dataset.closing) return;
-    const b = ev.target.closest('[data-i]');
-    if (b) return closeSheet(() => done(b.dataset.i));
-    if (ev.target === s || ev.target.dataset.s === 'no') closeSheet();
-  };
-  openSheet();
-}
 const showMonth = () => tab === 'month' ? flip('.month', render) : render();
 function parseAmount(v) {
   const t = v.trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 65248)).replace(/[,，]/g, '');
   return /^\d{1,9}$/.test(t) ? +t : 0;
 }
 
-/* ---------- 設定 ---------- */
+/* ---------- 匯出 ---------- */
 function moreView() {
   const months = [...new Set([nowAt().slice(0, 7), ...db.entries.map(monthOf)])].sort().reverse();
   const years = [...new Set(months.map(m => m.slice(0, 4)))];
   if (![...months, ...years].includes(exp.month)) exp.month = months[0];
   if (!years.includes(exp.year)) exp.year = years[0];
-  return `<header><h1>設定</h1></header>
-  <section><h2>每筆明細</h2><p class="hint">一列一筆，可以直接丟給 AI 總結。</p>
+  return `
+  <section><h2>每筆明細</h2>
     <select id="exm" aria-label="明細範圍">${months.map(m => `<option value="${m}" ${m === exp.month ? 'selected' : ''}>${m.slice(0, 4)} 年 ${+m.slice(5)} 月</option>`).join('')}${years.map(y => `<option value="${y}" ${y === exp.month ? 'selected' : ''}>${y} 整年</option>`).join('')}</select>
     <div class="btns"><button data-a="copy" data-k="detail">${ic('copy-simple')}複製文字</button><button class="pri" data-a="share" data-k="detail">${ic('export')}匯出 CSV</button></div></section>
-  <section><h2>年度總表</h2><p class="hint">一列一個分類、一欄一個月，附支出、收入和盈餘，方便貼進你的 Excel。</p>
+  <section><h2>年度總表</h2>
     <select id="exy" aria-label="總表年份">${years.map(y => `<option ${y === exp.year ? 'selected' : ''}>${y}</option>`).join('')}</select>
     <div class="btns"><button data-a="copy" data-k="year">${ic('copy-simple')}複製文字</button><button class="pri" data-a="share" data-k="year">${ic('export')}匯出 CSV</button></div></section>
-  <section><h2>分類</h2><p class="hint">點圖示可以更換。刪掉分類不會影響已經記下的帳。</p>
-     ${db.cats.map(c => `<div data-k="${esc(c.name)}"><button class="bar" data-a="manage" data-c="${esc(c.name)}" aria-expanded="${manageCat === c.name}">${ic(catIcon(c.name))}<span>${esc(c.name)}</span><b>${manageCat === c.name ? '收合' : '編輯'}</b></button>
-    <div class="fold ${manageCat === c.name ? 'open' : ''}" ${manageCat === c.name ? '' : 'inert'}><div class="manage"><div class="mrow"><button class="pick" data-a="caticon" aria-label="更換「${esc(c.name)}」的圖示">${ic(catIcon(c.name))}</button><span>${esc(c.name)}（分類圖示）</span></div>
-      ${c.subs.map(s => `<div class="mrow" data-k="${esc(c.name + '/' + s)}"><button class="pick" data-a="subicon" data-s="${esc(s)}" aria-label="更換「${esc(s)}」的圖示">${ic(subIcon(c.name, s))}</button><span>${esc(s)}</span><button class="x" data-a="delsub" data-s="${esc(s)}" aria-label="刪除 ${esc(s)}">${ic('x')}</button></div>`).join('')}
-      <form data-f="sub"><input maxlength="12" placeholder="新增細項" aria-label="新增細項"><button>加入</button></form><button class="link danger" data-a="delcat">刪除「${esc(c.name)}」</button></div></div></div>`).join('')}
-    <form data-f="cat"><input maxlength="6" placeholder="新增分類" aria-label="新增分類"><button>加入</button></form></section>
-  <p class="hint foot">帳目只存在這支手機的這個 app 裡，不會上傳。刪除主畫面圖示會一併刪掉所有帳目。</p>`;
+  <p class="hint foot">刪除圖示會一併刪除所有資料。</p>`;
 }
 function makeCSV(k) {
   return k === 'year' ? { text: yearCSV(db.entries, db.cats, exp.year), name: `ledger-summary-${exp.year}.csv` }
@@ -359,7 +342,6 @@ async function share(k) {
 function folds(kind, open) {
   document.querySelectorAll(`[data-a=${kind}]`).forEach(b => {
     const on = b.dataset.c === open; b.setAttribute('aria-expanded', on); setFold(b.nextElementSibling, on);
-    if (kind === 'manage') $('b', b).textContent = on ? '收合' : '編輯';
   });
 }
 const acts = {
@@ -381,20 +363,9 @@ const acts = {
   backfill: () => { draft = freshDraft('out', day); tab = 'add'; render(); },
   delrow: b => removeEntry(b.closest('.swipe').dataset.id),
   group: b => { openCat = openCat === b.dataset.c ? null : b.dataset.c; folds('group', openCat); },
-  manage: b => { manageCat = manageCat === b.dataset.c ? null : b.dataset.c; folds('manage', manageCat); },
-  caticon: () => { const n = manageCat; iconSheet(`「${n}」的圖示`, catIcon(n), k => changeCats(cs => cs.map(c => c.name === n ? { ...c, icon: k } : c))); },
-  subicon: b => { const n = manageCat, x = b.dataset.s; iconSheet(`「${x}」的圖示`, subIcon(n, x), k => changeCats(cs => cs.map(c => c.name === n ? { ...c, subIcons: { ...c.subIcons, [x]: k } } : c))); },
-  delsub: b => changeCats(cs => cs.map(c => c.name === manageCat ? { ...c, subs: c.subs.filter(s => s !== b.dataset.s) } : c), `已刪除細項「${b.dataset.s}」`),
-  delcat: () => { if (db.cats.length === 1) return toast('至少要留一個分類'); changeCats(cs => cs.filter(c => c.name !== manageCat), `已刪除分類「${manageCat}」`); },
   share: b => share(b.dataset.k),
-  copy: async b => { try { await navigator.clipboard.writeText(makeCSV(b.dataset.k).text); toast('已複製，可以直接貼給 AI'); } catch { toast('沒有複製成功，請改用匯出 CSV'); } },
+  copy: async b => { try { await navigator.clipboard.writeText(makeCSV(b.dataset.k).text); toast('已複製'); } catch { toast('沒有複製成功，請改用匯出 CSV'); } },
 };
-function changeCats(f, msg) {
-  const before = db.cats;
-  if (!setCats(f(before))) return;
-  draft = freshDraft(); tab === 'more' ? flip('.more', render) : render();
-  if (msg) toast(msg, () => { if (setCats(before)) { draft = freshDraft(); tab === 'more' ? flip('.more', render) : render(); } });
-}
 document.addEventListener('click', ev => {
   const t = ev.target.closest('#tabs button');
   if (t) { const was = tab; tab = t.dataset.tab; if (was !== tab && (tab === 'month' || tab === 'stats') && was !== 'month' && was !== 'stats') { const n = nowAt(); month = n.slice(0, 7); day = n.slice(0, 10); } render(); $('#view').scrollTop = 0; if (was !== tab) { anim($('#view'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 180); if (tab === 'stats') growBars(); } return; }
@@ -414,18 +385,7 @@ document.addEventListener('keydown', ev => {
     return;
   }
   if (ev.target.id === 'name' && ev.key === 'Enter' && !ev.isComposing) ev.target.blur(); });
-document.addEventListener('submit', ev => {
-  ev.preventDefault();
-  const kind = ev.target.dataset.f; if (!kind) return;
-  const v = $('input', ev.target).value.trim(); if (!v) return;
-  if (kind === 'cat') {
-    if (db.cats.some(c => c.name === v)) return toast('已經有這個分類');
-    manageCat = v; changeCats(cs => [...cs, { name: v, icon: '', subs: [] }]);
-  } else {
-    if (db.cats.find(c => c.name === manageCat).subs.includes(v)) return toast('已經有這個細項');
-    changeCats(cs => cs.map(c => c.name === manageCat ? { ...c, subs: [...c.subs, v] } : c));
-  }
-});
+document.addEventListener('submit', ev => ev.preventDefault());
 // 從背景切回來時，依現在的時間重新推薦；已經開始輸入就不動。
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || $('#sheet').open) return;

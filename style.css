@@ -14,7 +14,7 @@ button:active{scale:.96}
 input,select{background:var(--card);border:1px solid var(--line);padding:0 12px;height:42px;width:100%;min-width:0}
 ::placeholder{color:var(--dim);opacity:1}
 i{font-style:normal}
-h1,h2,.amount output,.net strong{font-family:ui-serif,"New York",Georgia,"Songti TC","PingFang TC",serif;font-weight:600}
+h1,h2{font-weight:700}.amount output,.net strong{font-weight:700;letter-spacing:-.02em}
 h1{font-size:21px}h2{font-size:18px}
 .ic{width:1.25em;height:1.25em;flex:none;display:inline-block;vertical-align:-.25em}
 main{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:8px 16px 16px;-webkit-overflow-scrolling:touch}
@@ -24,7 +24,6 @@ main{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:8px 16px 16px
 #tabs [aria-current=page]{color:var(--ink);font-weight:700}
 header{display:flex;align-items:center;justify-content:space-between;min-height:40px;gap:8px}
 .hint{color:var(--dim);font-size:14px;margin:4px 0 10px}
-.tip{text-align:center;font-size:13px;margin-top:10px}
 
 /* 記帳 */
 .add{display:flex;flex-direction:column;gap:8px;padding-bottom:10px}
@@ -96,7 +95,6 @@ section{margin-top:22px}
 .bar>.ic{width:24px;height:24px}.bar span small{margin-left:8px;color:var(--dim)}
 .bar>.ic:nth-of-type(2){width:16px;height:16px;color:var(--dim);transition:rotate .2s}.bar[aria-expanded=true]>.ic:nth-of-type(2){rotate:180deg}
 .bar u{grid-column:1/-1;height:6px;border-radius:3px;background:var(--bar);transform-origin:left}
-.more .bar{border-bottom:1px solid var(--line);border-radius:0}.more .bar b{font-weight:400;color:var(--dim)}
 ul{list-style:none;padding:0 26px 10px 34px}li{display:flex;align-items:center;gap:8px;font-size:15px;padding:5px 0}li span{flex:1}li b{font-weight:500}
 .fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .24s cubic-bezier(.2,.8,.2,1),opacity .18s}
 .fold.open{grid-template-rows:1fr;opacity:1}
@@ -104,21 +102,15 @@ ul{list-style:none;padding:0 26px 10px 34px}li{display:flex;align-items:center;g
 
 /* 設定與對話框 */
 .btns{display:flex;gap:8px;margin-top:10px}
-.btns button,form[data-f] button{flex:1;height:44px;border:1px solid var(--line);background:var(--card)}.btns .ic{margin-right:6px}
+.btns button{flex:1;height:44px;border:1px solid var(--line);background:var(--card)}.btns .ic{margin-right:6px}
 .btns .pri{background:var(--sel);color:var(--onsel);border-color:var(--sel);font-weight:700}
 .danger{color:var(--neg)!important}
-.manage{padding:8px 0 12px}
-.mrow{display:flex;align-items:center;gap:12px;height:48px}.mrow span{flex:1}
-.pick,.x{width:44px;height:44px;padding:0;font-size:18px}.pick{height:40px;background:var(--card)}.x{color:var(--dim)}
-form[data-f]{display:flex;gap:8px;margin-top:10px}form[data-f] input{height:44px}form[data-f] button{flex:0 0 72px}
-.foot{margin-top:28px}
+
 dialog{margin:auto 0 0;width:100%;max-width:none;max-height:85dvh;overflow-y:auto;border:0;border-radius:16px 16px 0 0;background:var(--bg);color:inherit;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
 dialog::backdrop{background:#1a130c99}
 dialog label{display:block;margin-top:12px;font-size:14px;color:var(--dim)}
 dialog input,dialog select{color:var(--ink);font-size:16px;margin-top:4px;-webkit-appearance:none;appearance:none}
 .two{display:flex;gap:8px}.two label{flex:1;min-width:0}
-.icons{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:14px}
-.icons button{height:50px;padding:0;background:var(--card);font-size:20px}.icons [aria-pressed=true]{background:var(--sel);color:var(--onsel)}
 
 #toast{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 8px);z-index:9;display:flex;justify-content:space-between;align-items:center;background:var(--sel);color:var(--onsel);border-radius:10px;padding:0 16px;min-height:48px;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-10px);transition:opacity .18s,transform .22s cubic-bezier(.2,.8,.2,1),visibility 0s .18s}
 #toast.on{opacity:1;visibility:visible;transform:none;transition-delay:0s}
@@ -128,4 +120,7 @@ dialog input,dialog select{color:var(--ink);font-size:16px;margin-top:4px;-webki
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 /* 五個細項剛好排進一行 */
 .subs{gap:5px}.subs .chip{padding:0 8px;gap:4px;font-size:14px}.subs .ic{width:16px;height:16px}
-.icons{max-height:56dvh;overflow-y:auto}
+
+/* 匯出：靠下方，拇指好按 */
+.more{display:flex;flex-direction:column}.more section:first-child{margin-top:auto}
+.foot{text-align:center;margin:26px 0 4px}

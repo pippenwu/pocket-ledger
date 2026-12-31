@@ -11,6 +11,34 @@ const DEFAULT_CATS = [
   { name: '旅行', icon: 'suitcase-rolling', subs: ['機票', '訂住宿', 'eSIM'] },
   { name: '醫療', icon: 'first-aid-kit', subs: ['掛號費', '藥品'] },
 ];
+// 要改分類時：上面的預設改成最新的樣子（給新安裝用），同時在這裡「往後加」一筆（給已經在用的手機用）。
+// 已經發布的項目不可修改或刪除，手機靠 catsV 記得做到第幾筆。帳目不會被刪除，改名時會跟著改。
+//   { add: '寵物' }  { add: '寵物', sub: '飼料' }  { remove: '旅行' }  { remove: '旅行', sub: 'eSIM' }
+//   { rename: '生活', to: '居家' }  { rename: '生活', sub: '剪髮', to: '理髮' }
+const CAT_CHANGES = [];
+function applyCatChanges(db, changes) {
+  const from = db.catsV || 0;
+  if (from >= changes.length) return db;
+  let cats = structuredClone(db.cats), entries = db.entries;
+  for (const c of changes.slice(from)) {
+    const name = c.add || c.remove || c.rename, cat = cats.find(x => x.name === name);
+    if (c.add) {
+      if (!cat) cats.push({ name, subs: c.sub ? [c.sub] : [] });
+      else if (c.sub && !cat.subs.includes(c.sub)) cat.subs.push(c.sub);
+    } else if (c.remove) {
+      if (!c.sub) cats = cats.filter(x => x.name !== name);
+      else if (cat) cat.subs = cat.subs.filter(s => s !== c.sub);
+    } else if (c.sub) {
+      if (cat) cat.subs = [...new Set(cat.subs.map(s => s === c.sub ? c.to : s))];
+      entries = entries.map(e => e.type === 'out' && e.cat === name && e.sub === c.sub ? { ...e, sub: c.to } : e);
+    } else {
+      const other = cats.find(x => x.name === c.to);
+      if (cat && other) { other.subs = [...new Set([...other.subs, ...cat.subs])]; cats = cats.filter(x => x !== cat); } else if (cat) cat.name = c.to;
+      entries = entries.map(e => e.type === 'out' && e.cat === name ? { ...e, cat: c.to } : e);
+    }
+  }
+  return { ...db, cats, entries, catsV: changes.length };
+}
 // 依名稱猜圖示，由上往下第一個符合的為準；自己新增的分類和細項也適用，猜不到才用標籤圖示。
 const ICON_WORDS = [
   [/^飲食|餐廳|聚餐/, 'fork-knife'], [/早餐|早午餐|麵包/, 'bread'], [/午餐|便當/, 'bowl-food'], [/晚餐|宵夜|消夜|火鍋|拉麵/, 'bowl-steam'],
@@ -98,4 +126,4 @@ function yearCSV(entries, cats, year) {
     ...names.map(n => row(n, p => totals(p.filter(e => e.type === 'out' && e.cat === n)).out)),
     row('支出合計', p => totals(p).out), row('收入', p => totals(p).inc), row('盈餘', p => totals(p).net)]);
 }
-if (typeof module !== 'undefined') module.exports = { DEFAULT_CATS, localStamp, suggest, totals, byCategory, detailCSV, yearCSV, shiftMonth, daysIn, firstWeekday };
+if (typeof module !== 'undefined') module.exports = { DEFAULT_CATS, applyCatChanges, localStamp, suggest, totals, byCategory, detailCSV, yearCSV, shiftMonth, daysIn, firstWeekday };
