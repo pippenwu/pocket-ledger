@@ -1,5 +1,5 @@
 /* 底色象牙白，分類色塊用午夜藍、焦茶、沙色；綠是收入，紅是支出 */
-:root{--bg:#f0ebdf;--ink:#31271e;--dim:#7b6f61;--line:#d8cfbd;--g:#2f6b45;--r:#8f2a2a;--midnight:#252c36;--light:#f6f1e6;--tone:var(--r);--ease:cubic-bezier(.2,.8,.2,1);color-scheme:light}
+:root{--bg:#f0ebdf;--ink:#31271e;--dim:#7b6f61;--line:#d8cfbd;--g:#2f6b45;--r:#8f2a2a;--today:#3a64a0;--midnight:#252c36;--light:#f6f1e6;--tone:var(--r);--ease:cubic-bezier(.2,.8,.2,1);color-scheme:light}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{display:flex;flex-direction:column;height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,"PingFang TC",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;padding-top:env(safe-area-inset-top)}
@@ -92,10 +92,10 @@ section{margin-top:18px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);margin:16px -6px 0 -10px;text-align:center}
 .cal em{font-style:normal;font-size:12px;color:var(--dim);padding-bottom:2px}
 .cal button{height:47px;min-width:0;border-radius:14px;line-height:1.2;overflow:hidden}
-.cal b{display:block;width:38px;margin:0 auto 1px;border-radius:13px;font-weight:600;font-size:16px;line-height:26px;transition:background-color .15s,color .15s} /* 選到時只在數字後面上色，字的位置不動 */
+.cal b{display:block;width:30px;margin:0 auto 1px;border-radius:50%;font-weight:600;font-size:16px;line-height:30px;transition:background-color .15s,color .15s} /* 選到時只在數字後面上色，字的位置不動 */
 .cal small{display:block;font-size:10.5px;font-weight:500;letter-spacing:-.02em;color:inherit;height:13px;white-space:nowrap}
-.cal .today b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px}
-.cal [aria-pressed=true] b{background:var(--ink);color:var(--light)}.cal small.in{color:var(--g)}.cal small.out{color:var(--r)}
+.cal .today b{color:var(--today);font-weight:800}
+.cal [aria-pressed=true] b{background:var(--ink);color:var(--light)}.cal .today[aria-pressed=true] b{background:var(--today)}.cal small.in{color:var(--g)}.cal small.out{color:var(--r)}
 .h{display:flex;align-items:center;gap:12px;height:44px}.h h2{flex:1}
 .plus{width:44px;height:44px;margin-right:-12px;font-size:19px}
 .swipe{position:relative;overflow:hidden;margin:0 -16px 0 -22px}
