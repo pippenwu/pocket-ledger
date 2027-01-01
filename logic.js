@@ -5,7 +5,7 @@ const DEFAULT_CATS = [
   { name: '生活', icon: 'house-line', subs: ['日用品', '剪髮', '房租', '掛號', '藥品'] },
   { name: '成長', icon: 'plant', subs: ['健身房', '乳清', 'AI 訂閱', '課程', '書籍', '保養品'] },
   { name: '娛樂', icon: 'popcorn', subs: ['電影', '展覽', '夜店', '遊戲'] },
-  { name: '購物', icon: 'shopping-bag', subs: ['衣服', '電子'] },
+  { name: '購物', icon: 'shopping-bag', subs: ['衣服', '電子', '漫畫'] },
   { name: '交通', icon: 'car-profile', subs: ['捷運', '公車', '火車', '高鐵', '單車'] },
   { name: '旅行', icon: 'suitcase-rolling', subs: ['機票', '住宿', 'eSIM', '紀念品', '門票'] },
 ];
@@ -39,6 +39,7 @@ const CAT_CHANGES = [
   { add: '旅行', sub: '紀念品' },
   { rename: '生活', sub: '掛號費', to: '掛號' }, { rename: '旅行', sub: '訂住宿', to: '住宿' }, { add: '旅行', sub: '門票' },
   { rename: '生活', sub: '日常用品', to: '日用品' }, { rename: '購物', sub: '電子產品', to: '電子' },
+  { add: '購物', sub: '漫畫' },
 ];
 function applyCatChanges(db, changes) {
   const from = db.catsV || 0;
@@ -92,7 +93,7 @@ const ICON_WORDS = [
   [/^交通|開車|停車|租車/, 'car-profile'], [/捷運|地鐵/, 'subway'], [/火車|台鐵/, 'train'], [/單車|腳踏車|自行車|bike/i, 'bicycle'], [/公車|客運|巴士/, 'bus'], [/計程車|uber|taxi/i, 'taxi'], [/機車/, 'motorcycle'], [/加油|油錢/, 'gas-pump'],
   [/^生活/, 'house-line'], [/日常|日用|雜貨/, 'basket'], [/剪髮|理髮|美髮/, 'scissors'], [/房租|租金/, 'key'], [/水費/, 'drop'], [/電費/, 'lightbulb'], [/網路|wifi/i, 'wifi-high'], [/電話|手機|電信/, 'phone'], [/洗衣/, 'washing-machine'], [/家具/, 'couch'], [/維修|修理/, 'wrench'],
   [/^購物/, 'shopping-bag'], [/衣|服飾|褲/, 't-shirt'], [/鞋/, 'sneaker'], [/包包/, 'handbag'], [/電子|3c/i, 'devices'], [/電腦/, 'laptop'], [/超市|超商|便利商店/, 'shopping-cart'],
-  [/^娛樂/, 'popcorn'], [/電影/, 'film-slate'], [/展|美術|博物/, 'palette'], [/夜店|派對/, 'disco-ball'], [/演唱會|音樂/, 'music-notes'], [/ktv|唱歌/i, 'microphone-stage'], [/遊戲/, 'game-controller'], [/書/, 'book-open'], [/門票/, 'ticket'],
+  [/^娛樂/, 'popcorn'], [/電影/, 'film-slate'], [/展|美術|博物/, 'palette'], [/夜店|派對/, 'disco-ball'], [/演唱會|音樂/, 'music-notes'], [/ktv|唱歌/i, 'microphone-stage'], [/遊戲/, 'game-controller'], [/漫畫|同人/, 'book-bookmark'], [/書/, 'book-open'], [/門票/, 'ticket'],
   [/^運動/, 'person-simple-run'], [/健身|重訓/, 'barbell'], [/乳清|蛋白/, 'jar-label'], [/球/, 'basketball'], [/游泳/, 'person-simple-swim'], [/登山|爬山/, 'mountains'],
   [/^訂閱/, 'repeat'], [/軟體|app/i, 'app-window'], [/^服務|雲端/, 'cloud'], [/影音|netflix/i, 'television-simple'], [/ai|claude|gpt/i, 'robot'],
   [/^旅行|旅遊/, 'suitcase-rolling'], [/機票/, 'airplane-tilt'], [/住宿|飯店|旅館/, 'bed'], [/e?sim/i, 'sim-card'], [/行程/, 'map-trifold'],
