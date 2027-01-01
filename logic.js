@@ -9,9 +9,9 @@ const DEFAULT_CATS = [
   { name: '交通', icon: 'car-profile', subs: ['捷運', '公車', '火車', '高鐵', '單車'] },
   { name: '旅行', icon: 'suitcase-rolling', subs: ['機票', '訂住宿', 'eSIM', '紀念品'] },
 ];
-// 分類顏色取自午夜藍、焦茶、象牙白三個色系。綠和紅留給收入和支出，分類不要用。
+// 復古旅行海報的配色。藍＝踏實必要，黃橘＝吃喝玩買，棕＝交通，米＝旅行。綠和紅留給收入和支出，分類不要用。
 const INK = '#31271e';
-const CAT_COLORS = { 生活: '#252c36', 飲食: '#a98a63', 購物: '#66758a', 交通: '#31271e', 成長: '#cdbb95', 訂閱: '#94a0ae', 運動: '#6e5844', 旅行: '#46566b', 醫療: '#bba588', 娛樂: '#8c7444' };
+const CAT_COLORS = { 飲食: '#f2b544', 生活: '#173f5f', 成長: '#26789a', 娛樂: '#ea7f3f', 購物: '#f0b09c', 交通: '#5c4338', 旅行: '#d9caa6', 訂閱: '#94a0ae', 運動: '#6e5844', 醫療: '#bba588' };
 const SPARE_COLORS = ['#7d6a55', '#55657a', '#b7a47f', '#7f8c9c', '#4a3b2e'];
 const catColor = n => CAT_COLORS[n] || SPARE_COLORS[[...n].reduce((a, c) => a + c.codePointAt(0), 0) % SPARE_COLORS.length];
 // 底色淺用深字，底色深用淺字：挑對比較高的那個。

@@ -1,5 +1,5 @@
 /* 底色象牙白，分類色塊用午夜藍、焦茶、沙色；綠是收入，紅是支出 */
-:root{--bg:#f0ebdf;--ink:#31271e;--dim:#7b6f61;--line:#d8cfbd;--g:#2f6b45;--r:#8f2a2a;--today:#3a64a0;--midnight:#252c36;--light:#f6f1e6;--tone:var(--r);--ease:cubic-bezier(.2,.8,.2,1);color-scheme:light}
+:root{--bg:#f5eedf;--ink:#31271e;--dim:#7b6f61;--line:#d8cfbd;--g:#2f6b45;--r:#8f2a2a;--today:#3a64a0;--midnight:#173f5f;--light:#f6f1e6;--tone:var(--r);--ease:cubic-bezier(.2,.8,.2,1);color-scheme:light}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{display:flex;flex-direction:column;height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,"PingFang TC",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;padding-top:env(safe-area-inset-top)}
