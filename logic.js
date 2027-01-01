@@ -115,10 +115,6 @@ const timeOf = e => e.manual ? '' : e.at.slice(11, 16);
 const hourOf = at => +at.slice(11, 13) + +at.slice(14, 16) / 60;
 const utcDay = at => Date.UTC(+at.slice(0, 4), +at.slice(5, 7) - 1, +at.slice(8, 10)) / 864e5;
 const isWeekend = at => [0, 6].includes(new Date(utcDay(at) * 864e5).getUTCDay());
-function shiftMonth(m, n) {
-  const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1));
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`;
-}
 const daysIn = m => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate();
 const firstWeekday = m => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1, 1)).getUTCDay();
 
@@ -184,4 +180,4 @@ function readBackup(text) {
   if (d.ledger !== 1 || !Array.isArray(d.cats) || !Array.isArray(d.entries) || !d.entries.every(ok)) throw new Error('format');
   return applyCatChanges(d, CAT_CHANGES).entries;
 }
-if (typeof module !== 'undefined') module.exports = { readBackup, DEFAULT_CATS, applyCatChanges, localStamp, suggest, totals, byCategory, detailCSV, yearCSV, shiftMonth, daysIn, firstWeekday };
+if (typeof module !== 'undefined') module.exports = { readBackup, DEFAULT_CATS, applyCatChanges, localStamp, suggest, totals, byCategory, detailCSV, yearCSV, daysIn, firstWeekday };

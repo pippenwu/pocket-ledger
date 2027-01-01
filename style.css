@@ -81,12 +81,12 @@ section{margin-top:18px}
 .cards{display:flex;flex-direction:column;min-height:100%}.cards .hint{padding:0 22px}
 .card{position:relative;display:flex;align-items:center;gap:12px;padding:0 22px 20px;margin-top:-20px;border-radius:22px 22px 0 0;box-shadow:0 -3px 10px #1a130c38}.card:first-child{margin-top:0}
 .card .ic{width:24px;height:24px}.card span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:17px}.card small{font-size:14px}.card b{min-width:var(--aw,0);text-align:right;font-weight:800;letter-spacing:-.02em;line-height:1}
-.seg.mini{margin-right:4px;opacity:var(--p)}.seg.mini i{border-radius:16px}.mhead .seg.mini button{width:46px;margin:0;height:32px;font-size:13px}.slide .mini{transition:opacity .28s}.mini i{transform:translateX(calc(var(--q)*100%));transition:none}.slide .mini i{transition:transform .34s var(--ease)}
+.seg.mini{opacity:var(--p)}.seg.mini i{border-radius:16px}.mhead .seg.mini button{width:46px;margin:0;height:32px;font-size:13px}.slide .mini{transition:opacity .28s}.mini i{transform:translateX(calc(var(--q)*100%));transition:none}.slide .mini i{transition:transform .34s var(--ease)}
 .slide .pane{transition:transform .34s var(--ease),opacity .28s}
 .peek{position:absolute;right:0;top:80px;bottom:0;width:28px;touch-action:pan-y}.peek:active{scale:1}
 /* 同一個位置：月份放匯出，統計放分類／單筆 */
 .slot{display:grid;align-items:center;justify-items:end}.slot>*{grid-area:1/1}.out-btn{opacity:calc(1 - var(--p))}.slide .out-btn{transition:opacity .28s}
-.mhead{gap:0;flex:none;padding:12px 22px 0;touch-action:pan-y}.mhead h1{flex:1;cursor:pointer}.mhead button{position:relative;width:42px;height:40px;font-size:17px}.mhead button:last-child{margin-right:-12px}
+.mhead{gap:0;flex:none;padding:12px 22px 0;touch-action:pan-y}.mhead h1{flex:1}.mhead button{position:relative;height:40px;font-size:17px}.mhead h1 .ic{width:14px;height:14px;margin-left:6px;color:var(--dim);vertical-align:-.08em}.out-btn{width:42px;margin-right:-12px}
 .net{margin-top:4px}.net strong{display:block}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);margin:16px -6px 0 -10px;text-align:center}
 .cal em{font-style:normal;font-size:12px;color:var(--dim);padding-bottom:2px}
@@ -122,6 +122,11 @@ ul{list-style:none;padding:0 calc(34px + var(--pw,0px)) 12px 58px}li{display:fle
 
 /* 匯出 */
 select{-webkit-appearance:none;appearance:none;color:var(--dim);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='none' stroke='%237b6f61' stroke-width='20' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M208 96l-80 80-80-80'/%3E%3C/svg%3E") right center/18px no-repeat}
+/* 選月份 */
+.months header button{width:44px;height:44px;font-size:17px}.months h2{text-align:center}.months header{margin:0 -6px 6px}
+.months>div{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.months>div button{height:54px;border-radius:27px;font-weight:600}
+.months .none{color:var(--dim);font-weight:400}.months .today{color:var(--today);font-weight:800}
+.months [aria-pressed=true]{background:var(--ink);color:var(--light)}.months .today[aria-pressed=true]{background:var(--today)}
 .exports section{display:flex;align-items:center;gap:6px;height:76px;margin:0;border-top:1px solid #ece4d4}
 .exports section div{flex:1;min-width:0}.exports h3{margin:0;font-size:17px;font-weight:700}
 .exports p,.exports #exm,.exports #exy{display:block;flex:none;width:auto;height:26px;margin:0;padding:0 22px 0 0;color:var(--dim);font-size:15px;font-weight:400;line-height:26px;text-align:left;text-align-last:left}

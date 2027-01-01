@@ -258,7 +258,7 @@ function save() {
 }
 
 /* ---------- 月份 ---------- */
-const monthHead = () => `<header class="mhead"><h1 data-a="home">${month.slice(0, 4)} 年 ${+month.slice(5)} 月</h1><div class="slot"><button class="out-btn" data-a="exports" aria-label="匯出">${ic('export')}</button><div class="seg mini"><i></i>${[['cat', '分類'], ['each', '單筆']].map(([k, t]) => `<button data-a="mode" data-v="${k}" aria-pressed="${k === statMode}">${t}</button>`).join('')}</div></div><button data-a="mon" data-v="-1" aria-label="上個月">${ic('caret-left')}</button><button data-a="mon" data-v="1" aria-label="下個月">${ic('caret-right')}</button></header>`;
+const monthHead = () => `<header class="mhead"><h1><button data-a="months" aria-haspopup="dialog">${month.slice(0, 4)} 年 ${+month.slice(5)} 月${ic('caret-down')}</button></h1><div class="slot"><button class="out-btn" data-a="exports" aria-label="匯出">${ic('export')}</button><div class="seg mini"><i></i>${[['cat', '分類'], ['each', '單筆']].map(([k, t]) => `<button data-a="mode" data-v="${k}" aria-pressed="${k === statMode}">${t}</button>`).join('')}</div></div></header>`;
 const tone = n => n > 0 ? 'in' : n < 0 ? 'out' : '';
 const duoView = () => `${monthHead()}<div class="panes"><div class="pane mon">${monthView()}</div><div class="pane sta">${statsView()}</div><div class="pane each">${statMode === 'each' ? eachView() : ''}</div><button class="peek" data-a="peek" aria-label="統計"></button></div>`;
 function monthView() {
@@ -479,6 +479,21 @@ function parseAmount(v) {
 }
 
 /* ---------- 匯出 ---------- */
+function showPicked(m) {
+  if (m === month) return;
+  const x = m > month ? 40 : -40, t = nowAt(); month = m; day = t.startsWith(month) ? t.slice(0, 10) : null; openCat = null;
+  fadeBands(render); $('.each').scrollTop = 0; anim($('.cards'), [{ opacity: 0 }, { opacity: 1 }], 240);
+  enter(document.querySelectorAll('.cal,.mhead h1'), [{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], 0);
+  enter(document.querySelectorAll('.dayl .swipe'), RISE);
+}
+// 選月份：沒有紀錄的月份顏色淡一點，但一樣能選。
+function monthSheet(year) {
+  const s = $('#sheet'), now = nowAt().slice(0, 7), has = new Set(db.entries.map(monthOf));
+  document.body.append($('#toast')); s.onclick = null;
+  s.innerHTML = `<div class="months"><header><button data-a="year" data-v="${+year - 1}" aria-label="前一年">${ic('caret-left')}</button><h2>${year} 年</h2><button data-a="year" data-v="${+year + 1}" aria-label="後一年">${ic('caret-right')}</button></header>
+    <div>${Array.from({ length: 12 }, (_, i) => { const m = `${year}-${pad(i + 1)}`; return `<button data-a="pickmonth" data-v="${m}" aria-pressed="${m === month}" class="${has.has(m) ? '' : 'none'} ${m === now ? 'today' : ''}">${i + 1} 月</button>`; }).join('')}</div></div>`;
+  if (!s.open) openSheet();
+}
 function exportSheet() {
   const s = $('#sheet'), now = nowAt().slice(0, 7);
   const months = [...new Set([now, ...db.entries.map(monthOf)])].sort().reverse();
@@ -532,16 +547,15 @@ const acts = {
   key: b => { const v = (draft.amount + b.dataset.v).replace(/^0+/, ''); if (v.length <= 9) draft.amount = v; showAmount(); },
   del: () => { draft.amount = draft.amount.slice(0, -1); showAmount(); },
   pull: () => save(), // 平常看不到也點不到；給鍵盤和螢幕報讀用
-  mon: b => { month = shiftMonth(month, +b.dataset.v); const t = nowAt(); day = t.startsWith(month) ? t.slice(0, 10) : null; openCat = null; fadeBands(render); $('.each').scrollTop = 0; anim($('.cards'), [{ opacity: 0 }, { opacity: 1 }], 240);
-    const x = +b.dataset.v * 40; enter(document.querySelectorAll('.cal,.mhead h1'), [{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], 0);
-    enter(document.querySelectorAll('.dayl .swipe'), RISE); },
+  pickmonth: b => { showPicked(b.dataset.v); closeSheet(); },
   day: b => { if (day === b.dataset.d) return; day = b.dataset.d; render(); enter(document.querySelectorAll('.dayl .swipe,.dayl .hint'), RISE); },
   shut: () => closeEntry(),
   mode: b => { if (b.dataset.v !== statMode) slideTo('stats', b.dataset.v); },
   peek: () => slideTo('stats'),
   delrow: b => removeEntry(b.closest('.swipe').dataset.id),
   group: b => { openCat = openCat === b.dataset.c ? null : b.dataset.c; folds('group', openCat); },
-  home: () => slideTo('month'), // 在統計點標題就回月份
+  months: () => monthSheet(month.slice(0, 4)),
+  year: b => monthSheet(b.dataset.v),
   exports: () => exportSheet(),
   closesheet: () => closeSheet(),
   share: b => share(b.dataset.k),
