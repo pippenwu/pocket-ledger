@@ -3,7 +3,7 @@
 const DEFAULT_CATS = [
   { name: '飲食', icon: 'fork-knife', subs: ['早餐', '午餐', '晚餐', '宵夜', '點心', '飲料'] },
   { name: '生活', icon: 'house-line', subs: ['日用品', '剪髮', '房租', '掛號', '藥品'] },
-  { name: '成長', icon: 'plant', subs: ['健身房', '乳清', 'AI 訂閱', '課程', '書籍', '保養品'] },
+  { name: '成長', icon: 'plant', subs: ['健身房', '乳清', '訂閱', '課程', '書籍', '保養品'] },
   { name: '娛樂', icon: 'popcorn', subs: ['電影', '展覽', '夜店', '遊戲'] },
   { name: '購物', icon: 'shopping-bag', subs: ['衣服', '電子', '漫畫'] },
   { name: '交通', icon: 'car-profile', subs: ['捷運', '公車', '火車', '高鐵', '單車'] },
@@ -40,6 +40,7 @@ const CAT_CHANGES = [
   { rename: '生活', sub: '掛號費', to: '掛號' }, { rename: '旅行', sub: '訂住宿', to: '住宿' }, { add: '旅行', sub: '門票' },
   { rename: '生活', sub: '日常用品', to: '日用品' }, { rename: '購物', sub: '電子產品', to: '電子' },
   { add: '購物', sub: '漫畫' },
+  { rename: '成長', sub: 'AI 訂閱', to: '訂閱' },
 ];
 function applyCatChanges(db, changes) {
   const from = db.catsV || 0;
