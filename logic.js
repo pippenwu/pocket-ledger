@@ -17,6 +17,8 @@ const catColor = n => CAT_COLORS[n] || SPARE_COLORS[[...n].reduce((a, c) => a + 
 // 底色淺用深字，底色深用淺字：挑對比較高的那個。
 const lum = h => [1, 3, 5].reduce((a, i, k) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return a + [.2126, .7152, .0722][k] * (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); }, 0);
 const textOn = h => (lum('#f6f1e6') + .05) / (lum(h) + .05) > (lum(h) + .05) / (lum(INK) + .05) ? '#f6f1e6' : INK;
+// 收入的分類沒有細項：帳目的 cat 一律是「收入」，分類記在 sub，以前沒分類的收入不用改。綠色系只給收入用。
+const INCOME = { 正職: '#2f6b45', 兼職: '#a9c98f', 打工: '#5f9a6b', 接案: '#d3dca6', 直播: '#1f4a3c', 作品: '#86ad5a' };
 // 要改分類時（新分類的顏色加在 CAT_COLORS）：上面的預設改成最新的樣子（給新安裝用），同時在這裡「往後加」一筆（給已經在用的手機用）。
 // 已經發布的項目不可修改或刪除，手機靠 catsV 記得做到第幾筆。帳目不會被刪除，改名時會跟著改。
 //   { add: '寵物' }  { add: '寵物', sub: '飼料' }  { remove: '旅行' }  { remove: '旅行', sub: 'eSIM' }
@@ -90,6 +92,7 @@ function applyCatChanges(db, changes) {
 }
 // 依名稱猜圖示，由上往下第一個符合的為準；自己新增的分類和細項也適用，猜不到才用標籤圖示。
 const ICON_WORDS = [
+  [/^收入/, 'hand-coins'], [/^正職/, 'briefcase'], [/^兼職/, 'clock'], [/^打工/, 'storefront'], [/^接案/, 'handshake'], [/^直播/, 'broadcast'], [/^作品/, 'paint-brush'],
   [/^成長/, 'plant'],
   [/宵夜|消夜/, 'moon-stars'], [/高鐵/, 'train-simple'], [/保養|化妝/, 'hand-soap'], [/^課程/, 'chalkboard-teacher'],
   [/^飲食|餐廳|聚餐/, 'fork-knife'], [/早餐|早午餐|麵包/, 'bread'], [/午餐|便當/, 'bowl-food'], [/晚餐|火鍋|拉麵/, 'bowl-steam'],
@@ -171,7 +174,8 @@ function yearCSV(entries, cats, year) {
   const row = (label, f) => { const v = per.map(f); return [label, ...v, v.reduce((a, b) => a + b, 0)]; };
   return toCSV([['分類', ...months.map((_, i) => `${i + 1}月`), '合計'],
     ...names.map(n => row(n, p => totals(p.filter(e => e.type === 'out' && e.cat === n)).out)),
-    row('支出合計', p => totals(p).out), row('收入', p => totals(p).inc), row('盈餘', p => totals(p).net)]);
+    row('支出合計', p => totals(p).out), ...[...Object.keys(INCOME), ...(l.some(e => e.type === 'in' && !e.sub) ? [''] : [])].map(n => row(n || '未分類收入', p => totals(p.filter(e => e.type === 'in' && e.sub === n)).inc)),
+    row('收入合計', p => totals(p).inc), row('盈餘', p => totals(p).net)]);
 }
 // 讀備份檔：有一筆不對就整份不收，才不會悄悄漏掉。舊備份的分類會跟著改版。
 function readBackup(text) {

@@ -36,8 +36,8 @@ header{display:flex;align-items:center;justify-content:space-between;min-height:
 .amount output span{display:inline-block}
 .amount .zero{opacity:.35}.amount .long{font-size:44px}
 .chip{display:flex;align-items:center;gap:5px;height:40px;font-size:15px;font-weight:600;white-space:nowrap}
-#outonly{margin:0 -22px;padding:0 22px}
-#outonly>div{display:flex;flex-direction:column;gap:10px;margin:0 -22px;padding:0 22px}
+/* 支出和收入各一排色帶，疊在同一個位置淡換 */
+.kinds{display:grid;margin:0 -22px}.kinds .cats{grid-area:1/1;min-width:0;margin:0;transition:opacity .2s}.cats[inert]{opacity:0}
 /* 分類：一排直色帶。選到的高一截，點開的變寬、裡面放細項，其餘縮窄。--w 是點開的寬度 */
 .cats{--w:180px;--h:216px;display:flex;align-items:flex-end;height:var(--h);margin:0 -22px}
 .st{position:relative;flex:1 1 0;min-width:0;height:calc(100% - 14px);overflow:hidden;border-radius:20px 20px 0 0;background:var(--k);color:var(--on);transition:flex-grow .28s var(--ease),height .24s var(--ease)}
@@ -154,5 +154,5 @@ dialog input::-webkit-date-and-time-value{text-align:right}
 #toast{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 8px);z-index:99;display:flex;justify-content:space-between;align-items:center;background:var(--ink);color:var(--light);border-radius:24px;padding:0 20px;min-height:48px;opacity:0;visibility:hidden;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;transform:translateY(-10px);transition:opacity .18s,transform .22s var(--ease),visibility 0s .18s}
 #toast.on{pointer-events:auto;opacity:1;visibility:visible;transform:none;transition-delay:0s}
 #toast button{font-weight:700;height:48px;text-decoration:underline}
-@media(max-height:640px){main{padding-top:6px}.mhead{padding-top:6px}#entry{gap:4px;padding-top:6px}#outonly>div{gap:5px}.cats{--h:182px}.g .ic{width:20px;height:20px}.g button{gap:0;font-size:13px}.amount output{font-size:42px}.amount .long{font-size:36px}.field{height:40px}.pad{grid-auto-rows:40px}}
+@media(max-height:640px){main{padding-top:6px}.mhead{padding-top:6px}#entry{gap:4px;padding-top:6px}.cats{--h:182px}.g .ic{width:20px;height:20px}.g button{gap:0;font-size:13px}.amount output{font-size:42px}.amount .long{font-size:36px}.field{height:40px}.pad{grid-auto-rows:40px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}

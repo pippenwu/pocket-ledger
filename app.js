@@ -36,7 +36,7 @@ let tab = 'month', toastTimer, swReg;
 let draft, month, day, openCat = null;
 function freshDraft(type = 'out', date = null) {
   const d = { type, amount: '', cat: '', sub: '', name: '', date, touched: false, open: null }; // open：點開細項的分類
-  if (type === 'out') pick(d);
+  if (type === 'out') pick(d); else d.cat = db.entries.findLast(e => e.type === 'in' && INCOME[e.sub])?.sub || ''; // 收入先選上次用的
   return d;
 }
 function pick(d) { const s = suggest(db.entries, db.cats, nowAt(), 1)[0]; if (s) { d.cat = s.cat; d.sub = s.sub; } }
@@ -45,6 +45,7 @@ const bestSub = cat => { const s = suggest(db.entries, db.cats, nowAt(), Infinit
 // 自己選的圖示優先，其次依名稱猜，細項最後沿用分類的圖示。舊版存的 emoji 不在 ICONS 裡，會自動略過。
 const catIcon = n => { const c = db.cats.find(c => c.name === n), k = c && c.icon; return ICONS[k] ? k : guessIcon(n) || 'tag'; };
 const subIcon = (n, sub) => { const c = db.cats.find(c => c.name === n), k = c && c.subIcons && c.subIcons[sub]; return ICONS[k] ? k : guessIcon(sub) || catIcon(n); };
+const colorOf = (n, sub) => n === '收入' ? INCOME[sub] || INCOME.正職 : catColor(n);
 const iconOf = (n, sub) => sub ? subIcon(n, sub) : catIcon(n);
 const ic = k => `<svg class="ic" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${ICONS[k]}</svg>`;
 
@@ -133,16 +134,17 @@ function addView() {
   return `
   <header class="grip"><button class="close" data-a="shut" aria-label="取消">${ic('x')}</button><span class="what"></span><div class="seg"><i></i><button data-a="type" data-v="out">支出</button><button data-a="type" data-v="in">收入</button></div></header>
   <div class="amount grip"><output id="amt" aria-live="off"></output><span id="back"></span></div>
-  <div class="fold" id="outonly"><div>
-    <div class="cats" style="--grow:${(OPEN_W * (db.cats.length - 1) / Math.max(120, innerWidth - OPEN_W)).toFixed(2)}">${db.cats.map(stripe).join('')}</div></div></div>
+  <div class="kinds">
+    <div class="cats" data-t="out" style="--grow:${(OPEN_W * (db.cats.length - 1) / Math.max(120, innerWidth - OPEN_W)).toFixed(2)}">${db.cats.map(c => stripe(c, catColor(c.name))).join('')}</div>
+    <div class="cats" data-t="in">${Object.entries(INCOME).map(([name, k]) => stripe({ name, subs: [] }, k)).join('')}</div></div>
   <label class="field">${ic('pencil-simple')}<input id="name" maxlength="60" enterkeyhint="done" autocomplete="off"></label>
   <div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0'].map(key).join('')}<button data-a="del" aria-label="刪除一位">${ic('backspace')}</button></div>
   <button class="pull" data-a="pull"><span class="cue"><i>${ic('caret-up')}${ic('check')}</i>記下</span></button>`;
 }
 // 每個分類一條直色帶，點開就變寬，細項在裡面。
 const OPEN_W = 180; // 和 style.css 的 --w 一致
-const stripe = c => { const k = catColor(c.name); return `<div class="st" data-c="${esc(c.name)}" style="--k:${k};--on:${textOn(k)}"><button class="top" data-a="cat" data-c="${esc(c.name)}">${ic(catIcon(c.name))}<span>${esc(c.name)}</span><em>${esc(c.name)}</em></button>
-  <div class="g${c.subs.length > 9 ? ' many' : ''}" inert>${c.subs.map(s => `<button data-a="sub" data-s="${esc(s)}">${ic(subIcon(c.name, s))}${esc(s)}</button>`).join('')}</div></div>`; };
+const stripe = (c, k) => `<div class="st" data-c="${esc(c.name)}" style="--k:${k};--on:${textOn(k)}"><button class="top" data-a="cat" data-c="${esc(c.name)}">${ic(catIcon(c.name))}<span>${esc(c.name)}</span><em>${esc(c.name)}</em></button>
+  <div class="g${c.subs.length > 9 ? ' many' : ''}" inert>${c.subs.map(s => `<button data-a="sub" data-s="${esc(s)}">${ic(subIcon(c.name, s))}${esc(s)}</button>`).join('')}</div></div>`;
 const key = k => `<button class="k${k}" data-a="key" data-v="${k}">${k}</button>`;
 // 只改有變動的部分，不重畫整頁，動畫才能接得起來。
 function updateAdd(move = true) {
@@ -152,19 +154,19 @@ function updateAdd(move = true) {
   v.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.type));
   const back = d.date ? `<button class="chip on" data-a="cleardate" aria-label="取消補記">${+d.date.slice(5, 7)}/${+d.date.slice(8)}${ic('x')}</button>` : '';
   if ($('#back').dataset.d !== (d.date || '')) { $('#back').dataset.d = d.date || ''; $('#back').innerHTML = back; if (move) enter($('#back').children, POP); }
-  const what = $('.what', v), label = out ? (d.cat ? esc(d.cat + (d.sub ? '・' + d.sub : '')) : '選一個分類') : '收入';
+  const what = $('.what', v), label = d.cat ? esc(d.cat + (d.sub ? '・' + d.sub : '')) : '選一個分類';
   if (what.dataset.h !== label) { what.dataset.h = label; what.innerHTML = label; if (move) anim(what, RISE, 180); }
-  setFold($('#outonly'), out);
+  v.querySelectorAll('.cats').forEach(c => { c.inert = c.dataset.t !== d.type; });
   const open = out && d.open || '';
   $('.cats', v).classList.toggle('some', !!open && db.cats.length > 8); // 分類多時，沒點開的只留圖示
   for (const st of v.querySelectorAll('.st')) {
-    const mine = st.dataset.c === d.cat, on = st.dataset.c === open, was = st.classList.contains('open'), g = $('.g', st);
+    const mine = st.dataset.c === d.cat && !st.closest('[inert]'), on = st.dataset.c === open, was = st.classList.contains('open'), g = $('.g', st);
     st.classList.toggle('sel', mine); st.classList.toggle('open', on); g.inert = !on;
     const top = $('.top', st); top.setAttribute('aria-pressed', mine); top.setAttribute('aria-expanded', on);
     for (const b of g.children) b.setAttribute('aria-pressed', mine && b.dataset.s === d.sub);
     if (on && !was && move) enter(g.children, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 22);
   }
-  const name = $('#name'); name.placeholder = out ? '名稱' : '來源';
+  const name = $('#name'); name.placeholder = '名稱';
   if (name.value !== d.name) name.value = d.name;
   showAmount(move);
 }
@@ -243,13 +245,13 @@ function showAmount(move = true) {
     else { const dx = x - c.getBoundingClientRect().left; if (dx) anim(c, [{ transform: `translateX(${dx}px)` }, { transform: 'none' }], 180); }
   }
 }
-const canSave = () => +draft.amount > 0 && (draft.type === 'in' || !!draft.cat);
+const canSave = () => +draft.amount > 0 && !!draft.cat;
 function save() {
   const d = draft, amount = +d.amount;
   if (!amount) { toast('先輸入金額'); return false; }
-  if (d.type === 'out' && !d.cat) { toast('先選一個分類'); return false; }
+  if (!d.cat) { toast('先選一個分類'); return false; }
   const at = nowAt();
-  const e = { id: newId(), type: d.type, amount, cat: d.type === 'in' ? '收入' : d.cat, sub: d.type === 'in' ? '' : d.sub, name: d.name.trim(), at: d.date || at };
+  const e = { id: newId(), type: d.type, amount, ...(d.type === 'in' ? { cat: '收入', sub: d.cat } : { cat: d.cat, sub: d.sub }), name: d.name.trim(), at: d.date || at };
   if (d.date) e.manual = true; // 補記只有日期，沒有時間，也不拿來學習推薦
   if (!setEntries([...db.entries, e])) return false;
   closeSheet(null, $('#entry'), true); showMonth();
@@ -278,10 +280,10 @@ function monthView() {
     ${ds.length ? ds.map(rowView).join('') : '<p class="hint">沒有紀錄</p>'}</section>` : ''}`;
 }
 function rowView(e) {
-  const inn = e.type === 'in', where = inn ? '收入' : e.cat + (e.sub ? '・' + e.sub : ''), title = e.name || (inn ? '收入' : e.sub || e.cat);
-  const small = title === where ? '' : e.name || inn ? where : e.cat;
+  const where = e.cat + (e.sub ? '・' + e.sub : ''), title = e.name || e.sub || e.cat;
+  const small = title === where ? '' : e.name ? where : e.cat;
   return `<div class="swipe" data-k="${esc(e.id)}" data-id="${esc(e.id)}"><span class="under ed">${ic('pencil-simple')}修改</span><button class="under rm" data-a="delrow" tabindex="-1" aria-label="刪除 ${esc(title)}">${ic('trash')}刪除</button>
-    <div class="item" tabindex="0" role="group" aria-label="${esc(title)} ${money(e.amount)}，按 Enter 修改">${disc(inn ? 'hand-coins' : iconOf(e.cat, e.sub), inn ? 'var(--g)' : catColor(e.cat))}<span>${esc(title)}<small>${esc(small)}</small></span><b class="${e.type}">${plain(e.amount)}<small>${timeOf(e)}</small></b></div></div>`;
+    <div class="item" tabindex="0" role="group" aria-label="${esc(title)} ${money(e.amount)}，按 Enter 修改">${disc(iconOf(e.cat, e.sub), colorOf(e.cat, e.sub))}<span>${esc(title)}<small>${esc(small)}</small></span><b class="${e.type}">${plain(e.amount)}<small>${timeOf(e)}</small></b></div></div>`;
 }
 function removeEntry(id) {
   const e = db.entries.find(x => x.id === id);
@@ -443,18 +445,17 @@ function editSheet(id) {
   const e = db.entries.find(x => x.id === id); if (!e) return;
   document.body.append($('#toast'));
   const s = $('#sheet'), out = e.type === 'out';
-  const opts = db.cats.flatMap(c => [[c.name, ''], ...c.subs.map(x => [c.name, x])]);
-  if (out && !opts.some(o => o[0] === e.cat && o[1] === (e.sub || ''))) opts.unshift([e.cat, e.sub || '']);
-  const [icon, color] = out ? [iconOf(e.cat, e.sub), catColor(e.cat)] : ['hand-coins', 'var(--g)'];
-  s.innerHTML = `<form method="dialog"><header>${disc(icon, color)}<h2>修改</h2><button type="button" class="close" data-s="no" aria-label="取消">${ic('x')}</button></header>
+  const opts = out ? db.cats.flatMap(c => [[c.name, ''], ...c.subs.map(x => [c.name, x])]) : Object.keys(INCOME).map(x => ['收入', x]);
+  if (!opts.some(o => o[0] === e.cat && o[1] === (e.sub || ''))) opts.unshift([e.cat, e.sub || '']);
+  s.innerHTML = `<form method="dialog"><header>${disc(iconOf(e.cat, e.sub), colorOf(e.cat, e.sub))}<h2>修改</h2><button type="button" class="close" data-s="no" aria-label="取消">${ic('x')}</button></header>
     <div class="big ${out ? 'out' : 'in'}"><input name="amount" inputmode="numeric" aria-label="金額" value="${e.amount}"></div>
-    ${out ? `<label><span>分類</span><select name="cat">${opts.map(o => `<option value="${esc(JSON.stringify(o))}" ${o[0] === e.cat && o[1] === (e.sub || '') ? 'selected' : ''}>${esc(o[0] + (o[1] ? '・' + o[1] : ''))}</option>`).join('')}</select></label>` : ''}
+    <label><span>分類</span><select name="cat">${opts.map(o => `<option value="${esc(JSON.stringify(o))}" ${o[0] === e.cat && o[1] === (e.sub || '') ? 'selected' : ''}>${esc(out ? o[0] + (o[1] ? '・' + o[1] : '') : o[1] || '未分類')}</option>`).join('')}</select></label>
     <label><span>名稱</span><input name="name" maxlength="60" autocomplete="off" value="${esc(e.name)}"></label>
     <label><span>日期</span><input name="date" type="date" value="${dayOf(e)}"></label>
     <label><span>時間</span><input name="time" type="time" value="${timeOf(e)}"></label>
     <button type="button" class="save" data-s="ok">儲存</button></form>`;
   const sel = $('select', s); // 換分類時，標頭的圖示跟著換
-  if (sel) sel.onchange = () => { const [c, x] = JSON.parse(sel.value); $('.disc', s).outerHTML = disc(iconOf(c, x), catColor(c)); };
+  sel.onchange = () => { const [c, x] = JSON.parse(sel.value); $('.disc', s).outerHTML = disc(iconOf(c, x), colorOf(c, x)); };
   s.onclick = ev => {
     if (s.dataset.closing) return;
     const b = ev.target.closest('[data-s]'), a = b && b.dataset.s; if (a === 'no') return closeSheet();
@@ -464,7 +465,7 @@ function editSheet(id) {
       if (!amount) return toast('金額要是大於 0 的整數');
       if (!/^\d{4}-\d\d-\d\d$/.test(date)) return toast('請選日期');
       const n = { ...e, amount, name: f.name.value.trim() };
-      if (out) { [n.cat, n.sub] = JSON.parse(f.cat.value); if (n.cat !== e.cat || n.sub !== (e.sub || '')) delete n.was; }
+      [n.cat, n.sub] = JSON.parse(f.cat.value); if (n.cat !== e.cat || n.sub !== (e.sub || '')) delete n.was;
       if (date !== dayOf(e) || time !== timeOf(e)) { n.at = date + (time ? `T${time}:00` : ''); n.manual = !time; }
       if (setEntries(db.entries.map(x => x.id === id ? n : x))) closeSheet(() => { month = monthOf(n); day = dayOf(n); flip('.duo', render); toast('已更新'); });
     }
@@ -541,6 +542,7 @@ const acts = {
   cleardate: () => { draft.date = null; updateAdd(); },
   cat: b => {
     const c = b.dataset.c, shut = draft.open === c;
+    if (draft.type === 'in') { Object.assign(draft, { cat: c, touched: true }); return updateAdd(); }
     Object.assign(draft, { cat: c, sub: draft.cat === c ? draft.sub || (shut ? '' : bestSub(c)) : bestSub(c), touched: true, open: shut ? null : c }); updateAdd();
   },
   sub: b => { draft.sub = draft.sub === b.dataset.s ? '' : b.dataset.s; draft.touched = true; updateAdd(); },
