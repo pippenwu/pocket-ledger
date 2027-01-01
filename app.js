@@ -71,7 +71,6 @@ function render() {
 const PANES = ['.mon', '.sta', '.each'];
 function place(slide = true) {
   const v = $('#view');
-  document.querySelectorAll('#tabs [data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
   v.className = `duo ${tab}${slide ? ' slide' : ''}`;
   $('#plus').inert = tab !== 'month';
   setPos(page());
@@ -259,7 +258,7 @@ function save() {
 }
 
 /* ---------- 月份 ---------- */
-const monthHead = () => `<header class="mhead"><h1>${month.slice(0, 4)} 年 ${+month.slice(5)} 月</h1><div class="slot"><button class="out-btn" data-a="exports" aria-label="匯出">${ic('export')}</button><div class="seg mini"><i></i>${[['cat', '分類'], ['each', '單筆']].map(([k, t]) => `<button data-a="mode" data-v="${k}" aria-pressed="${k === statMode}">${t}</button>`).join('')}</div></div><button data-a="mon" data-v="-1" aria-label="上個月">${ic('caret-left')}</button><button data-a="mon" data-v="1" aria-label="下個月">${ic('caret-right')}</button></header>`;
+const monthHead = () => `<header class="mhead"><h1 data-a="home">${month.slice(0, 4)} 年 ${+month.slice(5)} 月</h1><div class="slot"><button class="out-btn" data-a="exports" aria-label="匯出">${ic('export')}</button><div class="seg mini"><i></i>${[['cat', '分類'], ['each', '單筆']].map(([k, t]) => `<button data-a="mode" data-v="${k}" aria-pressed="${k === statMode}">${t}</button>`).join('')}</div></div><button data-a="mon" data-v="-1" aria-label="上個月">${ic('caret-left')}</button><button data-a="mon" data-v="1" aria-label="下個月">${ic('caret-right')}</button></header>`;
 const tone = n => n > 0 ? 'in' : n < 0 ? 'out' : '';
 const duoView = () => `${monthHead()}<div class="panes"><div class="pane mon">${monthView()}</div><div class="pane sta">${statsView()}</div><div class="pane each">${statMode === 'each' ? eachView() : ''}</div><button class="peek" data-a="peek" aria-label="統計"></button></div>`;
 function monthView() {
@@ -542,6 +541,7 @@ const acts = {
   peek: () => slideTo('stats'),
   delrow: b => removeEntry(b.closest('.swipe').dataset.id),
   group: b => { openCat = openCat === b.dataset.c ? null : b.dataset.c; folds('group', openCat); },
+  home: () => slideTo('month'), // 在統計點標題就回月份
   exports: () => exportSheet(),
   closesheet: () => closeSheet(),
   share: b => share(b.dataset.k),
@@ -550,12 +550,6 @@ const acts = {
 };
 document.addEventListener('click', ev => {
   if (ev.target.closest('#plus')) return openEntry(day && day !== nowAt().slice(0, 10) ? day : null); // 選了別天就記在那天，只有日期
-  const t = ev.target.closest('#tabs [data-tab]');
-  if (t) {
-    const to = t.dataset.tab;
-    if (tab === to) $(to === 'month' ? '.mon' : statMode === 'each' ? '.each' : '.sta').scrollTo({ top: 0, behavior: 'smooth' }); else slideTo(to);
-    return;
-  }
   const b = ev.target.closest('#view [data-a],dialog:not([data-closing]) [data-a]');
   if (!b) return;
   $('#toast').classList.remove('on'); // 開始下一步就收起提示，不擋住上方按鈕
@@ -566,6 +560,7 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('change', ev => { if (ev.target.id === 'bak' && ev.target.files[0]) restore(ev.target.files[0]); });
 document.addEventListener('keydown', ev => {
+  if (!$('dialog[open]') && /^Arrow(Left|Right)$/.test(ev.key)) return goPage(Math.max(0, Math.min(2, page() + (ev.key === 'ArrowRight' ? 1 : -1))));
   if (ev.target.classList.contains('item')) { // 鍵盤操作
     const id = ev.target.parentNode.dataset.id;
     if (ev.key === 'Enter') { ev.preventDefault(); editSheet(id); } else if (ev.key === 'Delete') removeEntry(id);
@@ -584,7 +579,7 @@ document.addEventListener('visibilitychange', () => {
   if ($('#entry').open && !draft.amount && !draft.touched && !draft.name && !draft.date) { draft = freshDraft(draft.type); updateAdd(); }
 });
 
-document.querySelectorAll('#tabs [data-i],#plus').forEach(b => b.insertAdjacentHTML('afterbegin', ic(b.dataset.i)));
+$('#plus').innerHTML = ic('plus');
 load();
 month = nowAt().slice(0, 7); day = nowAt().slice(0, 10);
 render();
