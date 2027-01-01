@@ -18,7 +18,7 @@ const catColor = n => CAT_COLORS[n] || SPARE_COLORS[[...n].reduce((a, c) => a + 
 const lum = h => [1, 3, 5].reduce((a, i, k) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return a + [.2126, .7152, .0722][k] * (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); }, 0);
 const textOn = h => (lum('#f6f1e6') + .05) / (lum(h) + .05) > (lum(h) + .05) / (lum(INK) + .05) ? '#f6f1e6' : INK;
 // 收入的分類沒有細項：帳目的 cat 一律是「收入」，分類記在 sub，以前沒分類的收入不用改。綠色系只給收入用。
-const INCOME = { 正職: '#2f6b45', 兼職: '#a9c98f', 打工: '#5f9a6b', 接案: '#d3dca6', 直播: '#1f4a3c', 作品: '#86ad5a' };
+const INCOME = { 正職: '#2f6b45', 兼職: '#437d56', 打工: '#588f68', 接案: '#6ea27b', 直播: '#86b58f', 作品: '#9fc8a5' }; // 同一個綠，由深到淺
 // 要改分類時（新分類的顏色加在 CAT_COLORS）：上面的預設改成最新的樣子（給新安裝用），同時在這裡「往後加」一筆（給已經在用的手機用）。
 // 已經發布的項目不可修改或刪除，手機靠 catsV 記得做到第幾筆。帳目不會被刪除，改名時會跟著改。
 //   { add: '寵物' }  { add: '寵物', sub: '飼料' }  { remove: '旅行' }  { remove: '旅行', sub: 'eSIM' }
