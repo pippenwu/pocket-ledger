@@ -66,7 +66,7 @@ function render() {
   openRow = pan = null;
   v.innerHTML = duoView();
   place(false);
-  PANES.forEach((k, i) => { $(k, v).scrollTop = keep[i]; }); alignBands(); tweenNet();
+  PANES.forEach((k, i) => { $(k, v).scrollTop = keep[i]; }); alignBands();
 }
 // 月份和統計是同一個畫面：色帶平常停在右緣露出一條，往左滑就整片拉出來。--p：0 是月份，1 是統計。
 const PANES = ['.mon', '.sta', '.each'];
@@ -74,7 +74,7 @@ function place(slide = true) {
   const v = $('#view');
   v.className = `duo ${tab}${slide ? ' slide' : ''}`;
   $('#plus').inert = tab !== 'month';
-  setPos(page());
+  setPos(page()); tweenNet();
   $('.mon', v).inert = tab !== 'month'; $('.sta', v).inert = tab !== 'stats' || statMode !== 'cat'; $('.each', v).inert = tab !== 'stats' || statMode !== 'each'; $('.mini', v).inert = tab !== 'stats'; $('.out-btn', v).inert = tab !== 'month'; $('.peek', v).hidden = tab !== 'month';
 }
 // 三頁連成一排：0 月份、1 分類、2 單筆。--p 是月份到統計，--q 是分類到單筆。
@@ -262,9 +262,13 @@ function save() {
 /* ---------- 月份 ---------- */
 const monthHead = () => `<header class="mhead"><h1><button data-a="months" aria-haspopup="dialog">${month.slice(0, 4)} 年 ${+month.slice(5)} 月${ic('caret-down')}</button></h1><div class="slot"><button class="out-btn" data-a="exports" aria-label="匯出">${ic('export')}</button><div class="seg mini"><i></i>${[['cat', '分類'], ['each', '單筆']].map(([k, t]) => `<button data-a="mode" data-v="${k}" aria-pressed="${k === statMode}">${t}</button>`).join('')}</div></div></header>`;
 const tone = n => n > 0 ? 'in' : n < 0 ? 'out' : '';
-const duoView = () => `${monthHead()}<div class="panes"><div class="pane mon">${monthView()}</div><div class="pane sta">${statsView()}</div><div class="pane each">${statMode === 'each' ? eachView() : ''}</div><button class="peek" data-a="peek" aria-label="統計"></button></div>`;
+// 大數字放在會滑動的頁面外面：月份是盈餘，統計是支出，左右滑時數字留在原位跟著跑。
+function duoView() {
+  const t = totals(db.entries.filter(e => monthOf(e) === month)); nets = [t.net, -t.out];
+  return `${monthHead()}<section class="net"><strong></strong></section><div class="panes"><div class="pane mon">${monthView()}</div><div class="pane sta">${statsView()}</div><div class="pane each">${statMode === 'each' ? eachView() : ''}</div><button class="peek" data-a="peek" aria-label="統計"></button></div>`;
+}
 function monthView() {
-  const list = db.entries.filter(e => monthOf(e) === month), t = totals(list), today = nowAt().slice(0, 10);
+  const list = db.entries.filter(e => monthOf(e) === month), today = nowAt().slice(0, 10);
   const nets = {};
   for (const e of list) nets[dayOf(e)] = (nets[dayOf(e)] || 0) + (e.type === 'in' ? e.amount : -e.amount);
   const ds = list.filter(e => dayOf(e) === day).sort((a, b) => a.at < b.at ? 1 : -1);
@@ -274,8 +278,7 @@ function monthView() {
     const text = none ? '' : Math.abs(s) >= 1e5 ? Math.round(Math.abs(s) / 1e4) + '萬' : plain(s);
     cells += `<button data-a="day" data-d="${k}" aria-pressed="${k === day}" class="${k === today ? 'today' : ''}" aria-label="${i}日 ${none ? '' : signed(s)}"><b>${i}</b><small class="${tone(s)}">${text}</small></button>`;
   }
-  return `<section class="net"><strong class="${t.net < 0 ? 'out' : 'in'}" data-to="${t.net}">${signed(t.net)}</strong></section>
-  <div class="cal">${[...WEEK].map(w => `<em>${w}</em>`).join('')}${cells}</div>
+  return `<div class="cal">${[...WEEK].map(w => `<em>${w}</em>`).join('')}${cells}</div>
   ${day ? `<section class="dayl"><div class="h"><h2>${+day.slice(5, 7)} 月 ${+day.slice(8)} 日</h2></div>
     ${ds.length ? ds.map(rowView).join('') : '<p class="hint">沒有紀錄</p>'}</section>` : ''}`;
 }
@@ -349,7 +352,7 @@ document.addEventListener('pointermove', ev => {
   const dt = ev.timeStamp - pan.lt;
   if (dt > 0) { pan.v = pan.v * .4 + (ev.clientX - pan.lx) / dt * .6; pan.lx = ev.clientX; pan.lt = ev.timeStamp; }
   const p = pan.p - (ev.clientX - pan.x) / pan.w;
-  pan.now = Math.max(0, pan.cur - 1, Math.min(2, pan.cur + 1, p)); setPos(pan.now);
+  pan.now = Math.max(0, pan.cur - 1, Math.min(2, pan.cur + 1, p)); setPos(pan.now); dragNet(pan.now);
 });
 function endPan(ev) {
   if (!pan || !ev.isPrimary) return;
@@ -394,8 +397,7 @@ document.addEventListener('click', ev => { if (performance.now() < muteUntil) { 
 // 每個分類一條滿版色帶，高度依金額比例，太小的至少留得下一行字。
 function statsView() {
   const list = db.entries.filter(e => monthOf(e) === month), t = totals(list), groups = byCategory(list);
-  return `<section class="net"><strong class="out" data-to="${-t.out}">${signed(-t.out)}</strong></section>
-  <section class="bands">${groups.length ? groups.map(g => { const c = catColor(g.cat), p = g.sum / t.out, n = Math.round(p * 100), open = openCat === g.cat;
+  return `<section class="bands">${groups.length ? groups.map(g => { const c = catColor(g.cat), p = g.sum / t.out, n = Math.round(p * 100), open = openCat === g.cat;
     return `<div class="band" data-k="${esc(g.cat)}" style="flex-grow:${(p * 100).toFixed(2)};background:${c};color:${textOn(c)}"><button data-a="group" data-c="${esc(g.cat)}" aria-expanded="${open}">${ic(catIcon(g.cat))}<span>${esc(g.cat)}</span><small>${money(g.sum)}</small><b style="font-size:${Math.round(20 + Math.min(p, .5) * 32)}px">${n || '<1'}%</b></button>
     <div class="fold ${open ? 'open' : ''}" ${open ? '' : 'inert'}><ul>${[...g.subs].sort((a, b) => b[1] - a[1]).map(([s, v]) => `<li>${ic(s === '未分細項' ? catIcon(g.cat) : subIcon(g.cat, s))}<span>${esc(s)}</span><b>${money(v)}</b></li>`).join('')}</ul></div></div>`; }).join('') : '<p class="hint">沒有支出</p>'}</section>`;
 }
@@ -409,20 +411,19 @@ function eachView() {
 function alignBands() {
   const w = Math.max(0, ...[...document.querySelectorAll('.band button b')].map(b => b.offsetWidth));
   $('.bands').style.setProperty('--pw', w + 'px');
-  $('.each').style.top = $('.bands').offsetTop + 'px';
   $('.each').style.setProperty('--aw', Math.max(0, ...[...document.querySelectorAll('.card b')].map(b => b.offsetWidth)) + 'px');
 }
-// 金額從上次看到的數字跑到新的數字。
-let shown = [], tweenId = 0;
+// 金額從上次看到的數字跑到新的數字；手指拖著時跟著手指走。
+let nets = [0, 0], shown = null, tweenId = 0;
+function showNet(v) { const e = $('.net strong'); shown = Math.round(v); e.textContent = signed(shown); e.className = shown < 0 ? 'out' : 'in'; }
+function dragNet(x) { tweenId++; showNet(nets[0] + (nets[1] - nets[0]) * Math.min(1, x)); }
 function tweenNet() {
-  const els = [...document.querySelectorAll('.net [data-to]')], from = shown, to = els.map(e => +e.dataset.to), id = ++tweenId;
-  shown = to;
-  if (calm.matches || !from.length || from.every((v, i) => v === to[i])) return;
-  const t0 = performance.now();
+  const from = shown, to = nets[tab === 'month' ? 0 : 1], id = ++tweenId, t0 = performance.now();
+  if (calm.matches || from === null || from === to) return showNet(to);
   const step = now => {
-    if (id !== tweenId || !els[0].isConnected) return;
-    const p = Math.max(0, Math.min(1, (now - t0) / 450)), k = 1 - Math.pow(1 - p, 3);
-    els.forEach((e, i) => { e.textContent = signed(Math.round(from[i] + (to[i] - from[i]) * k)); });
+    if (id !== tweenId) return;
+    const p = Math.max(0, Math.min(1, (now - t0) / 450));
+    showNet(from + (to - from) * (1 - Math.pow(1 - p, 3)));
     if (p < 1) requestAnimationFrame(step);
   };
   step(t0);

@@ -75,20 +75,20 @@ section{margin-top:18px}
 .pane{position:absolute;inset:0;overflow:hidden auto;touch-action:pan-y;will-change:transform}
 .mon{padding:0 36px calc(env(safe-area-inset-bottom) + 100px) 22px;opacity:calc(1 - var(--p)*1.5);transform:translateX(calc(var(--p)*-60px))}
 .sta{display:flex;flex-direction:column;padding:0 22px}
-.sta{transform:translateX(calc((1 - var(--p))*(100% - 20px)))}.sta>*{flex:none}
+.sta{transform:translateX(calc((1 - var(--p))*(100% - 20px)));clip-path:inset(0 round 22px 22px 0 0)}.sta>*{flex:none}
 .each{transform:translateX(calc((1 - var(--q))*100%));clip-path:inset(0 round 22px 22px 0 0)}
 .bands{transform:translateX(calc(var(--q)*-100%))}.slide .bands{transition:transform .34s var(--ease)}
 .cards{display:flex;flex-direction:column;min-height:100%}.cards .hint{padding:0 22px}
 .card{position:relative;display:flex;align-items:center;gap:12px;padding:0 22px 20px;margin-top:-20px;border-radius:22px 22px 0 0;box-shadow:0 -3px 10px #1a130c38}.card:first-child{margin-top:0}
 .card .ic{width:24px;height:24px}.card span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:17px}.card small{font-size:14px}.card b{min-width:var(--aw,0);text-align:right;font-weight:800;letter-spacing:-.02em;line-height:1}
-.seg.mini{opacity:var(--p)}.seg.mini i{border-radius:16px}.mhead .seg.mini button{width:46px;margin:0;height:32px;font-size:13px}.slide .mini{transition:opacity .28s}.mini i{transform:translateX(calc(var(--q)*100%));transition:none}.slide .mini i{transition:transform .34s var(--ease)}
+.seg.mini{opacity:calc(var(--p)*2 - 1)}.seg.mini i{border-radius:16px}.mhead .seg.mini button{width:46px;margin:0;height:32px;font-size:13px}.slide .mini{transition:opacity .28s}.mini i{transform:translateX(calc(var(--q)*100%));transition:none}.slide .mini i{transition:transform .34s var(--ease)}
 .slide .pane{transition:transform .34s var(--ease),opacity .28s}
-.peek{position:absolute;right:0;top:80px;bottom:0;width:28px;touch-action:pan-y}.peek:active{scale:1}
+.peek{position:absolute;right:0;top:0;bottom:0;width:28px;touch-action:pan-y}.peek:active{scale:1}
 /* 同一個位置：月份放匯出，統計放分類／單筆 */
-.slot{display:grid;align-items:center;justify-items:end}.slot>*{grid-area:1/1}.out-btn{opacity:calc(1 - var(--p))}.slide .out-btn{transition:opacity .28s}
+.slot{display:grid;align-items:center;justify-items:end}.slot>*{grid-area:1/1}.out-btn{opacity:calc(1 - var(--p)*2)}.slide .out-btn{transition:opacity .28s}
 .mhead{gap:0;flex:none;padding:12px 22px 0;touch-action:pan-y}.mhead h1{flex:1}.mhead button{position:relative;height:40px;font-size:17px}.mhead h1 .ic{width:14px;height:14px;margin-left:6px;color:var(--dim);vertical-align:-.08em}.out-btn{width:42px;margin-right:-12px}
-.net{margin-top:4px}.net strong{display:block}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);margin:16px -6px 0 -10px;text-align:center}
+.net{flex:none;margin:4px 0 16px;padding:0 22px;touch-action:pan-y}.net strong{display:block}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);margin:0 -6px 0 -10px;text-align:center}
 .cal em{font-style:normal;font-size:12px;color:var(--dim);padding-bottom:2px}
 .cal button{height:47px;min-width:0;border-radius:14px;line-height:1.2;overflow:hidden}
 .cal b{display:block;width:30px;margin:0 auto 1px;border-radius:50%;font-weight:600;font-size:16px;line-height:30px;transition:background-color .15s,color .15s} /* 選到時只在數字後面上色，字的位置不動 */
@@ -106,7 +106,7 @@ section{margin-top:18px}
 .rm{right:0;width:88px;background:var(--r)}.right .rm{visibility:hidden}.rm:active{scale:1}
 
 /* 統計 */
-.bands{flex:1 0 auto;display:flex;flex-direction:column;margin:16px -22px 0}
+.bands{flex:1 0 auto;display:flex;flex-direction:column;margin:0 -22px}
 .bands .hint{padding:0 22px}
 .band{position:relative;flex:1 0 0;display:flex;flex-direction:column;border-radius:22px 22px 0 0;margin-top:-20px;padding-bottom:20px}
 .band:first-child{margin-top:0}.band:last-child,.card:last-child{padding-bottom:env(safe-area-inset-bottom)}
