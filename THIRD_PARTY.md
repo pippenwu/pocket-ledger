@@ -27,3 +27,5 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+- 匯率：[fawazahmed0/exchange-api](https://github.com/fawazahmed0/exchange-api)（CC0），每天更新，經由 `vercel.json` 轉送。

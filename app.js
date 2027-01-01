@@ -35,7 +35,7 @@ let statMode = 'cat'; // 統計看分類（cat）或每一筆（each）
 let tab = 'month', toastTimer, swReg;
 let draft, month, day, openCat = null;
 function freshDraft(type = 'out', date = null) {
-  const d = { type, amount: '', cat: '', sub: '', name: '', date, touched: false, open: null }; // open：點開細項的分類
+  const d = { type, amount: '', cat: '', sub: '', name: '', date, cur: 'TWD', touched: false, open: null }; // open：點開細項的分類
   if (type === 'out') pick(d); else d.cat = db.entries.findLast(e => e.type === 'in' && INCOME[e.sub])?.sub || ''; // 收入先選上次用的
   return d;
 }
@@ -129,15 +129,45 @@ function setFold(el, open) { el.classList.toggle('open', open); el.inert = !open
   document.addEventListener('pointerup', ev => { if (at && at === outside(ev)) { muteUntil = performance.now() + 80; closeSheet(null, at); } at = null; });
 }
 
+/* ---------- 匯率 ---------- */
+// 匯率一天一版，存在手機上，沒有網路時用上次的。fx：{ at 抓取時間, day 匯率日期, rates, last 上次用的外幣 }
+let fx = {}; try { fx = JSON.parse(localStorage.getItem('ledger.fx')) || {}; } catch {}
+const saveFx = x => { fx = { ...fx, ...x }; try { localStorage.setItem('ledger.fx', JSON.stringify(fx)); } catch {} };
+const curName = c => { try { return new Intl.DisplayNames(['zh-Hant'], { type: 'currency' }).of(c); } catch { return ''; } };
+const fxText = x => `${x.cur} ${x.amt.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+async function loadRates() {
+  if (fx.rates && Date.now() - fx.at < 6 * 36e5) return;
+  for (const url of ['rates.json', 'rates-backup.json']) {
+    try {
+      const r = await fetch(url, { cache: 'no-cache', signal: AbortSignal.timeout?.(8000) });
+      if (!r.ok) continue;
+      saveFx({ ...readRates(await r.json()), at: Date.now() });
+      if ($('#entry').open) showAmount();
+      return;
+    } catch {}
+  }
+}
+// 另一個幣別先放所在地的；人在台灣時放上次用的。
+function otherCur() { const z = zoneCurrency(Intl.DateTimeFormat().resolvedOptions().timeZone); return z && z !== 'TWD' ? z : fx.last || 'USD'; }
+let other = 'USD';
+function setCur(c) {
+  if (c !== 'TWD' && !fx.rates?.[c]) { loadRates(); $('#curs').value = other; toast('還沒有匯率，連上網路再試'); return; }
+  if (c !== 'TWD') other = c;
+  draft.cur = c; draft.touched = true; if (WHOLE.includes(c)) draft.amount = draft.amount.split('.')[0].replace(/^0+/, '');
+  updateAdd();
+}
+const inTWD = () => draft.cur === 'TWD' ? +draft.amount : toTWD(+draft.amount, fx.rates[draft.cur]);
+
 /* ---------- 記帳 ---------- */
 function addView() {
   return `
   <header class="grip"><button class="close" data-a="shut" aria-label="取消">${ic('x')}</button><span class="what"></span><div class="seg"><i></i><button data-a="type" data-v="out">支出</button><button data-a="type" data-v="in">收入</button></div></header>
-  <div class="amount grip"><output id="amt" aria-live="off"></output><span id="back"></span></div>
+  <div class="amount grip"><div class="num"><output id="amt" aria-live="off"></output><small id="ntd"></small></div>
+    <div class="cur"><button data-a="cur" data-v="TWD">NTD</button><button data-a="cur" id="other"></button><select id="curs" aria-label="其他幣別">${CURRENCIES.map(c => `<option value="${c}">${c} ${esc(curName(c))}</option>`).join('')}</select></div></div>
   <div class="kinds">
     <div class="cats" data-t="out" style="--grow:${(OPEN_W * (db.cats.length - 1) / Math.max(120, innerWidth - OPEN_W)).toFixed(2)}">${db.cats.map(c => stripe(c, catColor(c.name))).join('')}</div>
     <div class="cats" data-t="in">${Object.entries(INCOME).map(([name, k]) => stripe({ name, subs: [] }, k)).join('')}</div></div>
-  <label class="field">${ic('pencil-simple')}<input id="name" maxlength="60" enterkeyhint="done" autocomplete="off"></label>
+  <label class="field">${ic('pencil-simple')}<input id="name" maxlength="60" enterkeyhint="done" autocomplete="off"><span id="back"></span></label>
   <div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0'].map(key).join('')}<button data-a="del" aria-label="刪除一位">${ic('backspace')}</button></div>
   <button class="pull" data-a="pull"><span class="cue"><i>${ic('caret-up')}${ic('check')}</i>記下</span></button>`;
 }
@@ -166,6 +196,11 @@ function updateAdd(move = true) {
     for (const b of g.children) b.setAttribute('aria-pressed', mine && b.dataset.s === d.sub);
     if (on && !was && move) enter(g.children, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 22);
   }
+  const o = $('#other'), pt = !WHOLE.includes(d.cur), dot = $('.k00', v);
+  if (o.dataset.v !== other || o.dataset.on !== d.cur) { o.dataset.v = other; o.dataset.on = d.cur; o.innerHTML = other + (d.cur === 'TWD' ? '' : ic('caret-down')); $('#curs').value = other; }
+  v.querySelectorAll('.cur button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.cur));
+  $('#curs').hidden = d.cur === 'TWD'; // 已經是外幣時，再點一次就能換別的
+  dot.dataset.v = dot.textContent = pt ? '.' : '00';
   const name = $('#name'); name.placeholder = '名稱';
   if (name.value !== d.name) name.value = d.name;
   showAmount(move);
@@ -173,7 +208,7 @@ function updateAdd(move = true) {
 // 記一筆：從底下升起的一頁，蓋在目前的畫面上，存好就回到原處。
 function openEntry(date = null) {
   const s = $('#entry'); if (s.open) return;
-  draft = freshDraft('out', date); s.innerHTML = addView(); updateAdd(false); openSheet(s);
+  other = otherCur(); loadRates(); draft = freshDraft('out', date); s.innerHTML = addView(); updateAdd(false); openSheet(s);
 }
 const closeEntry = () => closeSheet(null, $('#entry'));
 {
@@ -205,7 +240,7 @@ const closeEntry = () => closeSheet(null, $('#entry'));
   });
   // 點空白處收回展開的色帶，選好的分類不變。空白處在手機上不一定有 click，所以看 pointer。
   let tap = null;
-  const blank = ev => !ev.target.closest('button,.field') && ev.clientY >= s.getBoundingClientRect().top;
+  const blank = ev => !ev.target.closest('button,select,.field') && ev.clientY >= s.getBoundingClientRect().top;
   s.addEventListener('pointerdown', ev => { tap = ev.isPrimary && draft.open && blank(ev) ? { x: ev.clientX, y: ev.clientY } : null; });
   s.addEventListener('pointerup', ev => {
     if (tap && draft.open && blank(ev) && Math.hypot(ev.clientX - tap.x, ev.clientY - tap.y) < 10) { draft.open = null; updateAdd(); }
@@ -228,7 +263,10 @@ const closeEntry = () => closeSheet(null, $('#entry'));
 // 每個數字各自一格：新數字升上來，其餘滑到新位置。
 function showAmount(move = true) {
   $('#entry').classList.toggle('ready', canSave());
-  const o = $('#amt'), text = money(+draft.amount || 0), zero = !draft.amount;
+  const o = $('#amt'), [int, dec] = draft.amount.split('.'), text = money(+int || 0) + (dec === undefined ? '' : '.' + dec), zero = !draft.amount, foreign = draft.cur !== 'TWD';
+  const stale = fx.day && Date.now() - Date.parse(fx.day) > 4 * 864e5; // 匯率太舊時標出日期
+  $('#ntd').textContent = foreign ? `NTD ${money(inTWD())}${stale ? `（${+fx.day.slice(5, 7)}/${+fx.day.slice(8)}）` : ''}` : '';
+  $('#entry .amount').classList.toggle('fx', foreign);
   if (o.dataset.t === text && o.classList.contains('zero') === zero) return;
   const wasZero = o.classList.contains('zero'), cells = [...o.children];
   const old = new Map(wasZero ? [] : cells.map(c => [c.dataset.n, c.getBoundingClientRect().left]));
@@ -236,7 +274,7 @@ function showAmount(move = true) {
   if (move && zero && old.size) ghost(o, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateY(${cleared ? -34 : 16}px)` }], 240);
   let n = 0;
   o.innerHTML = [...text].map(ch => `<span data-n="${ch === ',' ? 'c' + n : n++}">${ch}</span>`).join('');
-  o.dataset.t = text; o.classList.toggle('zero', zero); o.classList.toggle('long', text.length > 9);
+  o.dataset.t = text; o.classList.toggle('zero', zero); o.classList.toggle('long', text.length > 8); o.classList.toggle('xl', text.length > 11);
   if (!move) return;
   let fresh = 0;
   for (const c of o.children) {
@@ -245,13 +283,14 @@ function showAmount(move = true) {
     else { const dx = x - c.getBoundingClientRect().left; if (dx) anim(c, [{ transform: `translateX(${dx}px)` }, { transform: 'none' }], 180); }
   }
 }
-const canSave = () => +draft.amount > 0 && !!draft.cat;
+const canSave = () => inTWD() > 0 && !!draft.cat;
 function save() {
-  const d = draft, amount = +d.amount;
+  const d = draft, amount = inTWD();
   if (!amount) { toast('先輸入金額'); return false; }
   if (!d.cat) { toast('先選一個分類'); return false; }
   const at = nowAt();
   const e = { id: newId(), type: d.type, amount, ...(d.type === 'in' ? { cat: '收入', sub: d.cat } : { cat: d.cat, sub: d.sub }), name: d.name.trim(), at: d.date || at };
+  if (d.cur !== 'TWD') { e.fx = { cur: d.cur, amt: +d.amount }; saveFx({ last: d.cur }); }
   if (d.date) e.manual = true; // 補記只有日期，沒有時間，也不拿來學習推薦
   if (!setEntries([...db.entries, e])) return false;
   closeSheet(null, $('#entry'), true); showMonth();
@@ -286,7 +325,7 @@ function rowView(e) {
   const where = e.cat + (e.sub ? '・' + e.sub : ''), title = e.name || e.sub || e.cat;
   const small = title === where ? '' : e.name ? where : e.cat;
   return `<div class="swipe" data-k="${esc(e.id)}" data-id="${esc(e.id)}"><span class="under ed">${ic('pencil-simple')}修改</span><button class="under rm" data-a="delrow" tabindex="-1" aria-label="刪除 ${esc(title)}">${ic('trash')}刪除</button>
-    <div class="item" tabindex="0" role="group" aria-label="${esc(title)} ${money(e.amount)}，按 Enter 修改">${disc(iconOf(e.cat, e.sub), colorOf(e.cat, e.sub))}<span>${esc(title)}<small>${esc(small)}</small></span><b class="${e.type}">${plain(e.amount)}<small>${timeOf(e)}</small></b></div></div>`;
+    <div class="item" tabindex="0" role="group" aria-label="${esc(title)} ${money(e.amount)}，按 Enter 修改">${disc(iconOf(e.cat, e.sub), colorOf(e.cat, e.sub))}<span>${esc(title)}<small>${esc([small, e.fx && fxText(e.fx)].filter(Boolean).join('\u2002'))}</small></span><b class="${e.type}">${plain(e.amount)}<small>${timeOf(e)}</small></b></div></div>`;
 }
 function removeEntry(id) {
   const e = db.entries.find(x => x.id === id);
@@ -452,6 +491,7 @@ function editSheet(id) {
   s.innerHTML = `<form method="dialog"><header>${disc(iconOf(e.cat, e.sub), colorOf(e.cat, e.sub))}<h2>修改</h2><button type="button" class="close" data-s="no" aria-label="取消">${ic('x')}</button></header>
     <div class="big ${out ? 'out' : 'in'}"><input name="amount" inputmode="numeric" aria-label="金額" value="${e.amount}"></div>
     <label><span>分類</span><select name="cat">${opts.map(o => `<option value="${esc(JSON.stringify(o))}" ${o[0] === e.cat && o[1] === (e.sub || '') ? 'selected' : ''}>${esc(out ? o[0] + (o[1] ? '・' + o[1] : '') : o[1] || '未分類')}</option>`).join('')}</select></label>
+    ${e.fx ? `<label><span>原幣</span><input readonly tabindex="-1" value="${esc(fxText(e.fx))}"></label>` : ''}
     <label><span>名稱</span><input name="name" maxlength="60" autocomplete="off" value="${esc(e.name)}"></label>
     <label><span>日期</span><input name="date" type="date" value="${dayOf(e)}"></label>
     <label><span>時間</span><input name="time" type="time" value="${timeOf(e)}"></label>
@@ -540,7 +580,7 @@ function folds(kind, open) {
   });
 }
 const acts = {
-  type: b => { const { amount, name, date } = draft; if (b.dataset.v === draft.type) return; draft = { ...freshDraft(b.dataset.v, date), amount, name }; document.body.classList.add('retone'); updateAdd(); setTimeout(() => document.body.classList.remove('retone'), 300); },
+  type: b => { const { amount, name, date, cur } = draft; if (b.dataset.v === draft.type) return; draft = { ...freshDraft(b.dataset.v, date), amount, name, cur }; document.body.classList.add('retone'); updateAdd(); setTimeout(() => document.body.classList.remove('retone'), 300); },
   cleardate: () => { draft.date = null; updateAdd(); },
   cat: b => {
     const c = b.dataset.c, shut = draft.open === c;
@@ -548,7 +588,11 @@ const acts = {
     Object.assign(draft, { cat: c, sub: draft.cat === c ? draft.sub || (shut ? '' : bestSub(c)) : bestSub(c), touched: true, open: shut ? null : c }); updateAdd();
   },
   sub: b => { draft.sub = draft.sub === b.dataset.s ? '' : b.dataset.s; draft.touched = true; updateAdd(); },
-  key: b => { const v = (draft.amount + b.dataset.v).replace(/^0+/, ''); if (v.length <= 9) draft.amount = v; showAmount(); },
+  key: b => {
+    const k = b.dataset.v, v = k === '.' ? (draft.amount || '0') + '.' : (draft.amount + k).replace(/^0+(?!\.)/, '');
+    if (/^\d{0,9}(\.\d{0,2})?$/.test(v)) draft.amount = v; showAmount();
+  },
+  cur: b => { if (b.dataset.v !== draft.cur) setCur(b.dataset.v); },
   del: () => { draft.amount = draft.amount.slice(0, -1); showAmount(); },
   pull: () => save(), // 平常看不到也點不到；給鍵盤和螢幕報讀用
   pickmonth: b => { showPicked(b.dataset.v); closeSheet(); },
@@ -576,7 +620,9 @@ document.addEventListener('click', ev => {
 document.addEventListener('input', ev => {
   if (ev.target.id === 'name') draft.name = ev.target.value;
 });
-document.addEventListener('change', ev => { if (ev.target.id === 'bak' && ev.target.files[0]) restore(ev.target.files[0]); });
+document.addEventListener('change', ev => {
+  if (ev.target.id === 'curs') setCur(ev.target.value);
+  if (ev.target.id === 'bak' && ev.target.files[0]) restore(ev.target.files[0]); });
 document.addEventListener('keydown', ev => {
   if (!$('dialog[open]') && /^Arrow(Left|Right)$/.test(ev.key)) return goPage(Math.max(0, Math.min(2, page() + (ev.key === 'ArrowRight' ? 1 : -1))));
   if (ev.target.classList.contains('item')) { // 鍵盤操作
@@ -591,6 +637,7 @@ let today = nowAt().slice(0, 10), renew = false;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (renew && !$('dialog[open]')) location.reload(); return; }
   if (swReg) swReg.update().catch(() => {});
+  loadRates();
   if ($('#sheet').open) return;
   const now = nowAt().slice(0, 10); // 隔天再打開時，回到今天
   if (now !== today) { today = now; month = now.slice(0, 7); day = now; render(); }
@@ -609,3 +656,4 @@ if ('serviceWorker' in navigator) {
   // 新版裝好就換上：剛打開時直接換，已經在用了就等離開畫面再換。
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (performance.now() < 4000 && !$('dialog[open]')) location.reload(); else renew = true; });
 }
+loadRates();

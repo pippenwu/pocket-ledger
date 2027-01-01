@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/rates.json", "destination": "https://latest.currency-api.pages.dev/v1/currencies/twd.min.json" },
+    { "source": "/rates-backup.json", "destination": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/twd.min.json" }
+  ]
+}

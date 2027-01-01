@@ -163,8 +163,8 @@ const cell = v => { v = String(v ?? ''); return /[",\r\n]/.test(v) ? '"' + v.rep
 const toCSV = rows => rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
 function detailCSV(entries, prefix) {
   const l = entries.filter(e => e.at.startsWith(prefix)).sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
-  return toCSV([['日期', '時間', '類型', '分類', '細項', '名稱', '金額'],
-    ...l.map(e => [dayOf(e), timeOf(e), e.type === 'in' ? '收入' : '支出', e.cat, e.sub, e.name, e.amount])]);
+  return toCSV([['日期', '時間', '類型', '分類', '細項', '名稱', '金額', '幣別', '原幣金額'],
+    ...l.map(e => [dayOf(e), timeOf(e), e.type === 'in' ? '收入' : '支出', e.cat, e.sub, e.name, e.amount, e.fx ? e.fx.cur : 'TWD', e.fx ? e.fx.amt : e.amount])]);
 }
 // 年度總表：一列一個分類、一欄一個月。
 function yearCSV(entries, cats, year) {
@@ -178,6 +178,28 @@ function yearCSV(entries, cats, year) {
     row('支出合計', p => totals(p).out), ...[...Object.keys(INCOME), ...(l.some(e => e.type === 'in' && !e.sub) ? [''] : [])].map(n => row(n || '未分類收入', p => totals(p.filter(e => e.type === 'in' && e.sub === n)).inc)),
     row('收入合計', p => totals(p).inc), row('盈餘', p => totals(p).net)]);
 }
+// 外幣：amount 一律是台幣整數，原本的幣別和金額記在 fx，之後匯率變動也不影響已經記下的帳。
+const CURRENCIES = ['JPY', 'USD', 'EUR', 'KRW', 'CNY', 'HKD', 'MOP', 'SGD', 'THB', 'VND', 'MYR', 'PHP', 'IDR', 'KHR', 'INR', 'GBP', 'CHF', 'AUD', 'NZD', 'CAD', 'TRY', 'CZK', 'DKK', 'SEK', 'NOK', 'HUF', 'PLN', 'ISK', 'AED'];
+const WHOLE = ['TWD', 'JPY', 'KRW', 'VND', 'IDR', 'KHR', 'HUF', 'ISK']; // 不用小數的幣別
+const ZONES = [
+  [/^Asia\/Taipei$/, 'TWD'], [/^(Asia\/Tokyo|Japan)$/, 'JPY'], [/^Asia\/Seoul$/, 'KRW'], [/^Asia\/(Shanghai|Urumqi|Chongqing|Harbin)$/, 'CNY'], [/^Asia\/Hong_Kong$/, 'HKD'], [/^Asia\/Macau$/, 'MOP'],
+  [/^Asia\/Singapore$/, 'SGD'], [/^Asia\/Bangkok$/, 'THB'], [/^Asia\/(Ho_Chi_Minh|Saigon)$/, 'VND'], [/^Asia\/(Kuala_Lumpur|Kuching)$/, 'MYR'], [/^Asia\/Manila$/, 'PHP'], [/^Asia\/(Jakarta|Makassar|Jayapura|Pontianak)$/, 'IDR'],
+  [/^Asia\/Phnom_Penh$/, 'KHR'], [/^Asia\/(Kolkata|Calcutta)$/, 'INR'], [/^Asia\/Dubai$/, 'AED'], [/^(Asia|Europe)\/Istanbul$/, 'TRY'], [/^Atlantic\/Reykjavik$/, 'ISK'],
+  [/^Europe\/(London|Belfast|Jersey|Guernsey|Isle_of_Man)$/, 'GBP'], [/^Europe\/(Zurich|Vaduz)$/, 'CHF'], [/^Europe\/Prague$/, 'CZK'], [/^Europe\/Copenhagen$/, 'DKK'], [/^Europe\/Stockholm$/, 'SEK'], [/^Europe\/Oslo$/, 'NOK'], [/^Europe\/Budapest$/, 'HUF'], [/^Europe\/Warsaw$/, 'PLN'],
+  [/^Europe\/(Paris|Berlin|Busingen|Rome|Madrid|Amsterdam|Brussels|Vienna|Lisbon|Dublin|Athens|Helsinki|Luxembourg|Monaco|Malta|Ljubljana|Bratislava|Zagreb|Tallinn|Riga|Vilnius|Vatican|San_Marino|Andorra|Sofia)$/, 'EUR'],
+  [/^Australia\//, 'AUD'], [/^Pacific\/Auckland$/, 'NZD'], [/^America\/(Toronto|Vancouver|Montreal|Edmonton|Winnipeg|Halifax|Regina|St_Johns)$/, 'CAD'],
+  [/^(America\/(New_York|Chicago|Denver|Los_Angeles|Phoenix|Detroit|Anchorage|Boise)|America\/(Indiana|Kentucky|North_Dakota)\/.+|Pacific\/(Honolulu|Guam))$/, 'USD'],
+];
+// 依手機的時區猜所在地的幣別，不需要定位；猜不到回傳空字串。
+const zoneCurrency = tz => (ZONES.find(([r]) => r.test(tz)) || [])[1] || '';
+// 來源是「一台幣換多少外幣」，換成「一外幣等於多少台幣」。
+function readRates(d) {
+  const rates = {};
+  for (const c of CURRENCIES) { const v = 1 / (d.twd || {})[c.toLowerCase()]; if (v > 0 && Number.isFinite(v)) rates[c] = v; }
+  if (!rates.USD || !/^\d{4}-\d\d-\d\d$/.test(d.date)) throw new Error('rates');
+  return { day: d.date, rates };
+}
+const toTWD = (amt, rate) => amt > 0 ? Math.max(1, Math.round(amt * rate)) : 0;
 // 讀備份檔：有一筆不對就整份不收，才不會悄悄漏掉。舊備份的分類會跟著改版。
 function readBackup(text) {
   const d = JSON.parse(text.replace(/^\ufeff/, ''));
@@ -185,4 +207,4 @@ function readBackup(text) {
   if (d.ledger !== 1 || !Array.isArray(d.cats) || !Array.isArray(d.entries) || !d.entries.every(ok)) throw new Error('format');
   return applyCatChanges(d, CAT_CHANGES).entries;
 }
-if (typeof module !== 'undefined') module.exports = { readBackup, DEFAULT_CATS, applyCatChanges, localStamp, suggest, totals, byCategory, detailCSV, yearCSV, daysIn, firstWeekday };
+if (typeof module !== 'undefined') module.exports = { zoneCurrency, readRates, toTWD, CURRENCIES, readBackup, DEFAULT_CATS, applyCatChanges, localStamp, suggest, totals, byCategory, detailCSV, yearCSV, daysIn, firstWeekday };

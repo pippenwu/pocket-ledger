@@ -35,6 +35,13 @@ header{display:flex;align-items:center;justify-content:space-between;min-height:
 .amount output,.net strong{font-size:58px;font-weight:800;line-height:1.05;letter-spacing:-.035em;white-space:nowrap}
 .amount output span{display:inline-block}
 .amount .zero{opacity:.35}.amount .long{font-size:44px}
+.amount output.xl{font-size:34px}
+.num{display:grid;align-content:center;height:61px;min-width:0}.num small{display:none;color:var(--dim);font-size:15px;font-weight:600;line-height:18px}
+.amount.fx .num small{display:block}.amount.fx output{font-size:40px;line-height:43px}.amount.fx .long{font-size:36px}.amount.fx .xl{font-size:29px}
+/* 幣別：固定在大數字右邊，上面台幣，下面是所在地的幣別 */
+.cur{position:relative;flex:none;display:grid;width:62px;margin-right:-4px}.cur button{position:relative;display:flex;align-items:center;justify-content:center;gap:3px;height:31px;border-radius:16px;color:var(--dim);font-size:14px;font-weight:600}
+.cur button::after{content:'';position:absolute;inset:0 -10px}.cur .ic{width:11px;height:11px}.cur [aria-pressed=true]{background:var(--ink);color:var(--light);font-weight:700}
+.cur select{position:absolute;inset:auto -4px 0;width:auto;height:31px;opacity:0;font-size:16px}
 .chip{display:flex;align-items:center;gap:5px;height:40px;font-size:15px;font-weight:600;white-space:nowrap}
 /* 支出和收入各一排色帶，疊在同一個位置淡換 */
 .kinds{display:grid;margin:0 -22px}.kinds .cats{grid-area:1/1;min-width:0;margin:0;transition:opacity .2s}.cats[inert]{opacity:0}
