@@ -58,7 +58,7 @@ function toast(msg, undo) {
   ($('dialog[open]:not([data-closing])') || document.body).append(t); // 對話框開著時，訊息要放在裡面才看得到
   t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button>復原</button>' : ''}`;
   t.style.transform = t.style.transition = ''; t.classList.add('on');
-  if (undo) $('button', t).onclick = () => { t.classList.remove('on'); undo(); };
+  if (undo) $('button', t).onclick = ev => { ev.currentTarget.onclick = null; t.classList.remove('on'); undo(); }; // 只做一次
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), undo ? 5000 : 3000);
 }
 function render() {
@@ -381,7 +381,8 @@ document.addEventListener('click', ev => { if (performance.now() < muteUntil) { 
     if (!g || !ev.isPrimary) return;
     const { on, d } = g; g = null;
     if (!on) { // 手機上點一般區塊不一定有 click，所以在這裡把點按轉給底下的按鈕
-      if (ev.type !== 'pointerup' || ev.target.closest('button')) return;
+      if (ev.type !== 'pointerup') return;
+      const b = ev.target.closest('button'); if (b) { b.click(); muteUntil = performance.now() + 120; return; } // 不等 click，有時候不會來
       t.classList.remove('on');
       const u = document.elementFromPoint(ev.clientX, ev.clientY); if (u && !t.contains(u)) { u.focus?.(); u.click?.(); }
       muteUntil = performance.now() + 120; return;
