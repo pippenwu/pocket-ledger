@@ -2,10 +2,10 @@
 // 純計算，不碰畫面，方便測試。
 const DEFAULT_CATS = [
   { name: '飲食', icon: 'fork-knife', subs: ['早餐', '午餐', '晚餐', '宵夜', '點心', '飲料'] },
-  { name: '生活', icon: 'house-line', subs: ['日常用品', '剪髮', '房租', '掛號', '藥品'] },
+  { name: '生活', icon: 'house-line', subs: ['日用品', '剪髮', '房租', '掛號', '藥品'] },
   { name: '成長', icon: 'plant', subs: ['健身房', '乳清', 'AI 訂閱', '課程', '書籍', '保養品'] },
   { name: '娛樂', icon: 'popcorn', subs: ['電影', '展覽', '夜店', '遊戲'] },
-  { name: '購物', icon: 'shopping-bag', subs: ['衣服', '電子產品'] },
+  { name: '購物', icon: 'shopping-bag', subs: ['衣服', '電子'] },
   { name: '交通', icon: 'car-profile', subs: ['捷運', '公車', '火車', '高鐵', '單車'] },
   { name: '旅行', icon: 'suitcase-rolling', subs: ['機票', '住宿', 'eSIM', '紀念品', '門票'] },
 ];
@@ -38,6 +38,7 @@ const CAT_CHANGES = [
   { order: [['飲食'], ['生活'], ['成長'], ['娛樂'], ['購物'], ['交通'], ['旅行']] },
   { add: '旅行', sub: '紀念品' },
   { rename: '生活', sub: '掛號費', to: '掛號' }, { rename: '旅行', sub: '訂住宿', to: '住宿' }, { add: '旅行', sub: '門票' },
+  { rename: '生活', sub: '日常用品', to: '日用品' }, { rename: '購物', sub: '電子產品', to: '電子' },
 ];
 function applyCatChanges(db, changes) {
   const from = db.catsV || 0;
@@ -120,7 +121,7 @@ const firstWeekday = m => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1, 
 const PRIORS = [
   ['飲食', '早餐', 8, 1], ['飲食', '午餐', 12.5, 1], ['飲食', '晚餐', 19, 1], ['飲食', '點心', 15.5, .7],
   ['飲食', '飲料', 15, .8], ['交通', '捷運', 8.5, .6], ['交通', '捷運', 18, .6], ['飲食', '宵夜', 23.5, 1], ['娛樂', '夜店', 24, .6],
-  ['生活', '日常用品', 20, .4],
+  ['生活', '日用品', 20, .4],
 ];
 // 相近時段、近期、同為平日或假日的紀錄分數較高。
 function suggest(entries, cats, now, n = 4) {
