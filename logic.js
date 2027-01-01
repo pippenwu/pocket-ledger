@@ -170,4 +170,11 @@ function yearCSV(entries, cats, year) {
     ...names.map(n => row(n, p => totals(p.filter(e => e.type === 'out' && e.cat === n)).out)),
     row('支出合計', p => totals(p).out), row('收入', p => totals(p).inc), row('盈餘', p => totals(p).net)]);
 }
-if (typeof module !== 'undefined') module.exports = { DEFAULT_CATS, applyCatChanges, localStamp, suggest, totals, byCategory, detailCSV, yearCSV, shiftMonth, daysIn, firstWeekday };
+// 讀備份檔：有一筆不對就整份不收，才不會悄悄漏掉。舊備份的分類會跟著改版。
+function readBackup(text) {
+  const d = JSON.parse(text.replace(/^\ufeff/, ''));
+  const ok = e => e && typeof e.id === 'string' && ['in', 'out'].includes(e.type) && Number.isInteger(e.amount) && e.amount > 0 && typeof e.cat === 'string' && typeof e.at === 'string' && /^\d{4}-\d\d-\d\d/.test(e.at);
+  if (d.ledger !== 1 || !Array.isArray(d.cats) || !Array.isArray(d.entries) || !d.entries.every(ok)) throw new Error('format');
+  return applyCatChanges(d, CAT_CHANGES).entries;
+}
+if (typeof module !== 'undefined') module.exports = { readBackup, DEFAULT_CATS, applyCatChanges, localStamp, suggest, totals, byCategory, detailCSV, yearCSV, shiftMonth, daysIn, firstWeekday };

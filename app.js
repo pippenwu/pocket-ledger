@@ -501,19 +501,29 @@ function moreView() {
     <div class="btns"><button data-a="copy" data-k="detail">${ic('copy-simple')}複製</button><button class="pri" data-a="share" data-k="detail">${ic('export')}CSV</button></div></section>
   <section><h2>年度總表</h2>
     <select id="exy" aria-label="總表年份">${years.map(y => `<option ${y === exp.year ? 'selected' : ''}>${y}</option>`).join('')}</select>
-    <div class="btns"><button data-a="copy" data-k="year">${ic('copy-simple')}複製</button><button class="pri" data-a="share" data-k="year">${ic('export')}CSV</button></div></section>`;
+    <div class="btns"><button data-a="copy" data-k="year">${ic('copy-simple')}複製</button><button class="pri" data-a="share" data-k="year">${ic('export')}CSV</button></div></section>
+  <section><h2>全部資料</h2>
+    <div class="btns"><button data-a="restore">${ic('download-simple')}還原</button><button class="pri" data-a="backup">${ic('export')}備份</button></div><input id="bak" type="file" hidden></section>`;
 }
 function makeCSV(k) {
   return k === 'year' ? { text: yearCSV(db.entries, db.cats, exp.year), name: `ledger-summary-${exp.year}.csv` }
     : { text: detailCSV(db.entries, $('#exm').value), name: `ledger-${$('#exm').value}.csv` };
 }
-async function share(k) {
-  const { text, name } = makeCSV(k);
-  const file = new File(['\ufeff' + text], name, { type: 'text/csv' }); // BOM 讓 Excel 正確顯示中文
+const share = k => { const { text, name } = makeCSV(k); return send(new File(['\ufeff' + text], name, { type: 'text/csv' })); }; // BOM 讓 Excel 正確顯示中文
+// 備份用純文字檔，各種分享目的地都收得下。
+const backup = () => send(new File([JSON.stringify({ ledger: 1, ...db })], `ledger-backup-${nowAt().slice(0, 10)}.txt`, { type: 'text/plain' }));
+async function restore(file) {
+  let list;
+  try { list = readBackup(await file.text()); } catch { toast('這不是記帳的備份檔'); return; }
+  const have = new Set(db.entries.map(e => e.id)), add = list.filter(e => !have.has(e.id)); // 只加不蓋，重複還原也不會多出來
+  if (add.length && !setEntries([...db.entries, ...add])) return;
+  render(); toast(add.length ? `已還原 ${add.length} 筆` : '都已經在這裡了');
+}
+async function send(file) {
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 
@@ -544,6 +554,7 @@ const acts = {
   delrow: b => removeEntry(b.closest('.swipe').dataset.id),
   group: b => { openCat = openCat === b.dataset.c ? null : b.dataset.c; folds('group', openCat); },
   share: b => share(b.dataset.k),
+  backup, restore: () => $('#bak').click(),
   copy: async b => { try { await navigator.clipboard.writeText(makeCSV(b.dataset.k).text); toast('已複製'); } catch { toast('沒有複製成功，請改用匯出 CSV'); } },
 };
 document.addEventListener('click', ev => {
@@ -567,6 +578,7 @@ document.addEventListener('input', ev => {
   if (ev.target.id === 'exm') exp.month = ev.target.value;
   if (ev.target.id === 'exy') exp.year = ev.target.value;
 });
+document.addEventListener('change', ev => { if (ev.target.id === 'bak' && ev.target.files[0]) restore(ev.target.files[0]); });
 document.addEventListener('keydown', ev => {
   if (ev.target.classList.contains('item')) { // 鍵盤操作
     const id = ev.target.parentNode.dataset.id;
