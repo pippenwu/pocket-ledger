@@ -33,7 +33,7 @@ const setEntries = entries => commit({ ...db, entries });
 
 let statMode = 'cat'; // 統計看分類（cat）或每一筆（each）
 let tab = 'month', toastTimer, swReg;
-let draft, month, day, openCat = null, exp;
+let draft, month, day, openCat = null;
 function freshDraft(type = 'out', date = null) {
   const d = { type, amount: '', cat: '', sub: '', name: '', date, touched: false, open: null }; // open：點開細項的分類
   if (type === 'out') pick(d);
@@ -61,23 +61,21 @@ function toast(msg, undo) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), undo ? 5000 : 3000);
 }
 function render() {
-  const v = $('#view'), keep = isDuo(tab) ? PANES.map(k => $(k, v)?.scrollTop || 0) : null;
+  const v = $('#view'), keep = PANES.map(k => $(k, v)?.scrollTop || 0);
   openRow = pan = null;
-  v.innerHTML = { month: duoView, stats: duoView, more: moreView }[tab]();
+  v.innerHTML = duoView();
   place(false);
-  if (keep) { PANES.forEach((k, i) => { $(k, v).scrollTop = keep[i]; }); alignBands(); tweenNet(); }
+  PANES.forEach((k, i) => { $(k, v).scrollTop = keep[i]; }); alignBands(); tweenNet();
 }
 // 月份和統計是同一個畫面：色帶平常停在右緣露出一條，往左滑就整片拉出來。--p：0 是月份，1 是統計。
 const PANES = ['.mon', '.sta', '.each'];
-const isDuo = t => t === 'month' || t === 'stats';
 function place(slide = true) {
-  const v = $('#view'), duo = isDuo(tab);
+  const v = $('#view');
   document.querySelectorAll('#tabs [data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
-  v.className = duo ? `duo ${tab} ${slide ? ' slide' : ''}` : tab; document.body.className = 'on-' + (duo ? 'duo' : tab);
+  v.className = `duo ${tab}${slide ? ' slide' : ''}`;
   $('#plus').inert = tab !== 'month';
-  if (!duo) return;
   setPos(page());
-  $('.mon', v).inert = tab !== 'month'; $('.sta', v).inert = tab !== 'stats' || statMode !== 'cat'; $('.each', v).inert = tab !== 'stats' || statMode !== 'each'; $('.mini', v).inert = tab !== 'stats'; $('.peek', v).hidden = tab !== 'month';
+  $('.mon', v).inert = tab !== 'month'; $('.sta', v).inert = tab !== 'stats' || statMode !== 'cat'; $('.each', v).inert = tab !== 'stats' || statMode !== 'each'; $('.mini', v).inert = tab !== 'stats'; $('.out-btn', v).inert = tab !== 'month'; $('.peek', v).hidden = tab !== 'month';
 }
 // 三頁連成一排：0 月份、1 分類、2 單筆。--p 是月份到統計，--q 是分類到單筆。
 const page = () => tab === 'month' ? 0 : statMode === 'cat' ? 1 : 2;
@@ -261,7 +259,7 @@ function save() {
 }
 
 /* ---------- 月份 ---------- */
-const monthHead = () => `<header class="mhead"><h1>${month.slice(0, 4)} 年 ${+month.slice(5)} 月</h1><div class="seg mini"><i></i>${[['cat', '分類'], ['each', '單筆']].map(([k, t]) => `<button data-a="mode" data-v="${k}" aria-pressed="${k === statMode}">${t}</button>`).join('')}</div><button data-a="mon" data-v="-1" aria-label="上個月">${ic('caret-left')}</button><button data-a="mon" data-v="1" aria-label="下個月">${ic('caret-right')}</button></header>`;
+const monthHead = () => `<header class="mhead"><h1>${month.slice(0, 4)} 年 ${+month.slice(5)} 月</h1><div class="slot"><button class="out-btn" data-a="exports" aria-label="匯出">${ic('export')}</button><div class="seg mini"><i></i>${[['cat', '分類'], ['each', '單筆']].map(([k, t]) => `<button data-a="mode" data-v="${k}" aria-pressed="${k === statMode}">${t}</button>`).join('')}</div></div><button data-a="mon" data-v="-1" aria-label="上個月">${ic('caret-left')}</button><button data-a="mon" data-v="1" aria-label="下個月">${ic('caret-right')}</button></header>`;
 const tone = n => n > 0 ? 'in' : n < 0 ? 'out' : '';
 const duoView = () => `${monthHead()}<div class="panes"><div class="pane mon">${monthView()}</div><div class="pane sta">${statsView()}</div><div class="pane each">${statMode === 'each' ? eachView() : ''}</div><button class="peek" data-a="peek" aria-label="統計"></button></div>`;
 function monthView() {
@@ -332,7 +330,7 @@ document.addEventListener('pointercancel', endSwipe);
 /* 月份和統計之間左右滑。從某一筆開始滑的，仍歸那一筆。 */
 let pan = null, muteUntil = 0;
 document.addEventListener('pointerdown', ev => {
-  pan = ev.isPrimary && isDuo(tab) && ev.target.closest('#view') && !ev.target.closest('.swipe') ? { x: ev.clientX, y: ev.clientY, on: false } : null;
+  pan = ev.isPrimary && ev.target.closest('#view') && !ev.target.closest('.swipe') ? { x: ev.clientX, y: ev.clientY, on: false } : null;
 });
 document.addEventListener('pointermove', ev => {
   if (!pan || !ev.isPrimary) return;
@@ -428,14 +426,6 @@ function tweenNet() {
   };
   step(t0);
 }
-// 進到別的分頁：文字淡入，色塊整片一起動，不逐條移動，也不和分頁列分開。
-function arrive() {
-  if (isDuo(tab)) {
-    enter(document.querySelectorAll('.mhead,.mon>*,.sta>.net'), [{ opacity: 0 }, { opacity: 1 }], 0);
-    anim($('.bands'), [{ transform: `translateX(${tab === 'month' ? '20px' : '100%'})` }, { transform: 'none' }], 320);
-    if (tab === 'month') anim($('#plus'), [{ transform: 'scale(0)' }, { transform: 'none' }], 240, 80);
-  } else enter(document.querySelectorAll('#view>*'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 0);
-}
 // 換月份：色塊留在原位，新舊交疊淡換。
 function fadeBands(change) {
   const old = $('.bands')?.cloneNode(true); change();
@@ -490,23 +480,22 @@ function parseAmount(v) {
 }
 
 /* ---------- 匯出 ---------- */
-function moreView() {
-  const months = [...new Set([nowAt().slice(0, 7), ...db.entries.map(monthOf)])].sort().reverse();
+function exportSheet() {
+  const s = $('#sheet'), now = nowAt().slice(0, 7);
+  const months = [...new Set([now, ...db.entries.map(monthOf)])].sort().reverse();
   const years = [...new Set(months.map(m => m.slice(0, 4)))];
-  if (![...months, ...years].includes(exp.month)) exp.month = months[0];
-  if (!years.includes(exp.year)) exp.year = years[0];
-  return `
-  <section><h2>每筆明細</h2>
-    <select id="exm" aria-label="明細範圍">${months.map(m => `<option value="${m}" ${m === exp.month ? 'selected' : ''}>${m.slice(0, 4)} 年 ${+m.slice(5)} 月</option>`).join('')}${years.map(y => `<option value="${y}" ${y === exp.month ? 'selected' : ''}>${y} 整年</option>`).join('')}</select>
-    <div class="btns"><button data-a="copy" data-k="detail">${ic('copy-simple')}複製</button><button class="pri" data-a="share" data-k="detail">${ic('export')}CSV</button></div></section>
-  <section><h2>年度總表</h2>
-    <select id="exy" aria-label="總表年份">${years.map(y => `<option ${y === exp.year ? 'selected' : ''}>${y}</option>`).join('')}</select>
-    <div class="btns"><button data-a="copy" data-k="year">${ic('copy-simple')}複製</button><button class="pri" data-a="share" data-k="year">${ic('export')}CSV</button></div></section>
-  <section><h2>全部資料</h2>
-    <div class="btns"><button data-a="restore">${ic('download-simple')}還原</button><button class="pri" data-a="backup">${ic('export')}備份</button></div><input id="bak" type="file" hidden></section>`;
+  const row = (title, under, btns) => `<section><div><h3>${title}</h3>${under}</div>${btns}</section>`;
+  const csv = k => `<button data-a="copy" data-k="${k}">複製</button><button class="pri" data-a="share" data-k="${k}">CSV</button>`;
+  document.body.append($('#toast')); s.onclick = null;
+  s.innerHTML = `<div class="exports"><header><h2>匯出</h2><button class="close" data-a="closesheet" aria-label="關閉">${ic('x')}</button></header>
+    ${row('每筆明細', `<select id="exm" aria-label="明細範圍">${months.map(m => `<option value="${m}" ${m === month ? 'selected' : ''}>${m.slice(0, 4)} 年 ${+m.slice(5)} 月</option>`).join('')}${years.map(y => `<option value="${y}">${y} 整年</option>`).join('')}</select>`, csv('detail'))}
+    ${row('年度總表', `<select id="exy" aria-label="總表年份">${years.map(y => `<option value="${y}" ${y === month.slice(0, 4) ? 'selected' : ''}>${y} 年</option>`).join('')}</select>`, csv('year'))}
+    ${row('全部資料', `<p>${money(db.entries.length)} 筆</p>`, '<button data-a="restore">還原</button><button class="pri" data-a="backup">備份</button>')}
+    <input id="bak" type="file" hidden></div>`;
+  if (!s.open) openSheet();
 }
 function makeCSV(k) {
-  return k === 'year' ? { text: yearCSV(db.entries, db.cats, exp.year), name: `ledger-summary-${exp.year}.csv` }
+  return k === 'year' ? { text: yearCSV(db.entries, db.cats, $('#exy').value), name: `ledger-summary-${$('#exy').value}.csv` }
     : { text: detailCSV(db.entries, $('#exm').value), name: `ledger-${$('#exm').value}.csv` };
 }
 const share = k => { const { text, name } = makeCSV(k); return send(new File(['\ufeff' + text], name, { type: 'text/csv' })); }; // BOM 讓 Excel 正確顯示中文
@@ -517,7 +506,7 @@ async function restore(file) {
   try { list = readBackup(await file.text()); } catch { toast('這不是記帳的備份檔'); return; }
   const have = new Set(db.entries.map(e => e.id)), add = list.filter(e => !have.has(e.id)); // 只加不蓋，重複還原也不會多出來
   if (add.length && !setEntries([...db.entries, ...add])) return;
-  render(); toast(add.length ? `已還原 ${add.length} 筆` : '都已經在這裡了');
+  render(); exportSheet(); toast(add.length ? `已還原 ${add.length} 筆` : '都已經在這裡了');
 }
 async function send(file) {
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -553,6 +542,8 @@ const acts = {
   peek: () => slideTo('stats'),
   delrow: b => removeEntry(b.closest('.swipe').dataset.id),
   group: b => { openCat = openCat === b.dataset.c ? null : b.dataset.c; folds('group', openCat); },
+  exports: () => exportSheet(),
+  closesheet: () => closeSheet(),
   share: b => share(b.dataset.k),
   backup, restore: () => $('#bak').click(),
   copy: async b => { try { await navigator.clipboard.writeText(makeCSV(b.dataset.k).text); toast('已複製'); } catch { toast('沒有複製成功，請改用匯出 CSV'); } },
@@ -561,22 +552,17 @@ document.addEventListener('click', ev => {
   if (ev.target.closest('#plus')) return openEntry(day && day !== nowAt().slice(0, 10) ? day : null); // 選了別天就記在那天，只有日期
   const t = ev.target.closest('#tabs [data-tab]');
   if (t) {
-    const was = tab, to = t.dataset.tab;
-    if (isDuo(was) && isDuo(to)) { if (was === to) $(to === 'month' ? '.mon' : statMode === 'each' ? '.each' : '.sta').scrollTo({ top: 0, behavior: 'smooth' }); else slideTo(to); return; }
-    tab = to; if (isDuo(tab)) { const n = nowAt(); month = n.slice(0, 7); day = n.slice(0, 10); openCat = null; statMode = 'cat'; }
-    render(); $('#view').scrollTop = 0;
-    if (was !== tab) arrive();
+    const to = t.dataset.tab;
+    if (tab === to) $(to === 'month' ? '.mon' : statMode === 'each' ? '.each' : '.sta').scrollTo({ top: 0, behavior: 'smooth' }); else slideTo(to);
     return;
   }
-  const b = ev.target.closest('#view [data-a],#entry [data-a]');
+  const b = ev.target.closest('#view [data-a],dialog:not([data-closing]) [data-a]');
   if (!b) return;
   $('#toast').classList.remove('on'); // 開始下一步就收起提示，不擋住上方按鈕
   acts[b.dataset.a](b);
 });
 document.addEventListener('input', ev => {
   if (ev.target.id === 'name') draft.name = ev.target.value;
-  if (ev.target.id === 'exm') exp.month = ev.target.value;
-  if (ev.target.id === 'exy') exp.year = ev.target.value;
 });
 document.addEventListener('change', ev => { if (ev.target.id === 'bak' && ev.target.files[0]) restore(ev.target.files[0]); });
 document.addEventListener('keydown', ev => {
@@ -600,7 +586,7 @@ document.addEventListener('visibilitychange', () => {
 
 document.querySelectorAll('#tabs [data-i],#plus').forEach(b => b.insertAdjacentHTML('afterbegin', ic(b.dataset.i)));
 load();
-month = nowAt().slice(0, 7); day = nowAt().slice(0, 10); exp = { month, year: month.slice(0, 4) };
+month = nowAt().slice(0, 7); day = nowAt().slice(0, 10);
 render();
 if (broken) toast('讀不到原本的資料，已停止寫入');
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

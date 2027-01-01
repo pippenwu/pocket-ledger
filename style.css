@@ -22,9 +22,9 @@ main{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:12px 22px 16p
 #tabs [aria-current=page]{color:var(--ink);font-weight:700}
 /* 記一筆：浮在內容上面。滑到統計時跟著縮掉，不擋住數字 */
 #plus{position:fixed;z-index:20;right:36px;bottom:calc(env(safe-area-inset-bottom) + 74px);display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--ink);color:var(--light);box-shadow:0 8px 22px #1a130c59,0 2px 5px #1a130c40;transform:scale(calc(1 - var(--p)))}
-#plus .ic{width:26px;height:26px}.slide~#plus{transition:transform .28s var(--ease),scale .12s}.on-more #plus{display:none}
+#plus .ic{width:26px;height:26px}.slide~#plus{transition:transform .28s var(--ease),scale .12s}
 .slide~#tabs{transition:border-radius .34s var(--ease)}
-.on-duo #tabs{margin-top:-20px;border-radius:calc(var(--p)*22px) calc(var(--p)*22px) 0 0;background:var(--bg)}
+#tabs{margin-top:-20px;border-radius:calc(var(--p)*22px) calc(var(--p)*22px) 0 0;background:var(--bg)}
 header{display:flex;align-items:center;justify-content:space-between;min-height:36px;gap:8px}
 .hint{color:var(--dim);padding:10px 0}
 
@@ -92,6 +92,8 @@ section{margin-top:18px}
 .seg.mini{margin-right:4px;opacity:var(--p)}.seg.mini i{border-radius:16px}.mhead .seg.mini button{width:46px;margin:0;height:32px;font-size:13px}.slide .mini{transition:opacity .28s}.mini i{transform:translateX(calc(var(--q)*100%));transition:none}.slide .mini i{transition:transform .34s var(--ease)}
 .slide .pane{transition:transform .34s var(--ease),clip-path .34s var(--ease),opacity .28s}
 .peek{position:absolute;right:0;top:80px;bottom:20px;width:28px;touch-action:pan-y}.peek:active{scale:1}
+/* 同一個位置：月份放匯出，統計放分類／單筆 */
+.slot{display:grid;align-items:center;justify-items:end}.slot>*{grid-area:1/1}.out-btn{opacity:calc(1 - var(--p))}.slide .out-btn{transition:opacity .28s}
 .mhead{gap:0;flex:none;padding:12px 22px 0;touch-action:pan-y}.mhead h1{flex:1}.mhead button{position:relative;width:42px;height:40px;font-size:17px}.mhead button:last-child{margin-right:-12px}
 .net{margin-top:4px}.net strong{display:block}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);margin:16px -6px 0 -10px;text-align:center}
@@ -127,12 +129,12 @@ ul{list-style:none;padding:0 calc(34px + var(--pw,0px)) 12px 58px}li{display:fle
 .fold>*{min-height:0;overflow:hidden}.fold:not(.open)>*{padding-top:0;padding-bottom:0}
 
 /* 匯出 */
-.more{display:flex;flex-direction:column}.more section:first-child{margin-top:auto}.more section{margin-top:34px}
-.more h2{font-size:24px;font-weight:800;letter-spacing:-.02em}
 select{-webkit-appearance:none;appearance:none;color:var(--dim);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='none' stroke='%237b6f61' stroke-width='20' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M208 96l-80 80-80-80'/%3E%3C/svg%3E") right center/18px no-repeat}
-.btns{display:flex;gap:8px;margin-top:8px}
-.btns button{flex:1;height:48px;border-radius:24px;font-weight:600}.btns .ic{margin-right:6px}
-.btns .pri{background:var(--ink);color:var(--light);font-weight:700}
+.exports section{display:flex;align-items:center;gap:6px;height:76px;margin:0;border-top:1px solid #ece4d4}
+.exports section div{flex:1;min-width:0}.exports h3{margin:0;font-size:17px;font-weight:700}
+.exports p,.exports #exm,.exports #exy{display:block;flex:none;width:auto;height:26px;margin:0;padding:0 22px 0 0;color:var(--dim);font-size:15px;font-weight:400;line-height:26px;text-align:left;text-align-last:left}
+.exports section button{width:70px;height:40px;border-radius:20px;font-size:15px;font-weight:600}
+.exports .pri{background:var(--ink);color:var(--light)}
 
 /* 修改：浮在畫面上的卡片 */
 dialog{margin:auto 12px calc(12px + env(safe-area-inset-bottom));width:auto;max-width:none;max-height:85dvh;overflow-y:auto;border:0;border-radius:28px;background:#fffdf8;color:inherit;padding:18px 20px 20px;box-shadow:0 18px 50px #1a130c59;outline:0}
