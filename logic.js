@@ -6,7 +6,7 @@ const DEFAULT_CATS = [
   { name: '成長', icon: 'plant', subs: ['健身房', '乳清', '訂閱', '課程', '書籍', '保養品'] },
   { name: '娛樂', icon: 'popcorn', subs: ['電影', '展覽', '夜店', '遊戲', '影音'] },
   { name: '購物', icon: 'shopping-bag', subs: ['衣服', '電子', '漫畫'] },
-  { name: '交通', icon: 'car-profile', subs: ['捷運', '公車', '火車', '高鐵', '單車'] },
+  { name: '交通', icon: 'car-profile', subs: ['捷運', '公車', '火車', '高鐵', '單車', '計程車'] },
   { name: '旅行', icon: 'suitcase-rolling', subs: ['機票', '住宿', 'eSIM', '紀念品', '門票'] },
 ];
 // 復古旅行海報的配色。藍＝踏實必要，黃橘＝吃喝玩買，棕＝交通，米＝旅行。綠和紅留給收入和支出，分類不要用。
@@ -42,6 +42,7 @@ const CAT_CHANGES = [
   { add: '購物', sub: '漫畫' },
   { rename: '成長', sub: 'AI 訂閱', to: '訂閱' },
   { add: '娛樂', sub: '影音' },
+  { add: '交通', sub: '計程車' },
 ];
 function applyCatChanges(db, changes) {
   const from = db.catsV || 0;
