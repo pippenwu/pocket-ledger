@@ -208,4 +208,13 @@ function readBackup(text) {
   if (d.ledger !== 1 || !Array.isArray(d.cats) || !Array.isArray(d.entries) || !d.entries.every(ok)) throw new Error('format');
   return applyCatChanges(d, CAT_CHANGES).entries;
 }
-if (typeof module !== 'undefined') module.exports = { zoneCurrency, readRates, toTWD, CURRENCIES, readBackup, DEFAULT_CATS, applyCatChanges, localStamp, suggest, totals, byCategory, detailCSV, yearCSV, daysIn, firstWeekday };
+// 備份金鑰：26 個隨機字（130 位元）＋2 個檢查碼，打錯會先在手機上擋下來。字母表避開 I L O U。
+const KEY_ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+function keyCheck(k) { let n = 7; for (const c of k) n = (n * 33 + KEY_ABC.indexOf(c)) % 1021; return KEY_ABC[n >> 5] + KEY_ABC[n & 31]; }
+function newKey(bytes) { const k = Array.from(bytes, b => KEY_ABC[b & 31]).join(''); return k + keyCheck(k); }
+function readKey(text) {
+  const k = text.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  return /^[0-9A-HJKMNP-TV-Z]{28}$/.test(k) && keyCheck(k.slice(0, 26)) === k.slice(26) ? k : '';
+}
+const showKey = k => k.match(/.{4}/g).join('-');
+if (typeof module !== 'undefined') module.exports = { newKey, readKey, showKey, zoneCurrency, readRates, toTWD, CURRENCIES, readBackup, DEFAULT_CATS, applyCatChanges, localStamp, suggest, totals, byCategory, detailCSV, yearCSV, daysIn, firstWeekday };

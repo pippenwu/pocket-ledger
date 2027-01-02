@@ -27,7 +27,7 @@ function load() {
 function commit(next) {
   if (broken) { toast('讀不到原本的資料，已停止寫入'); return false; }
   try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { toast('沒有存成功，手機空間可能不足'); return false; }
-  db = next; return true;
+  db = next; queueBackup(); return true;
 }
 const setEntries = entries => commit({ ...db, entries });
 
@@ -548,6 +548,7 @@ function exportSheet() {
     ${row('每筆明細', `<select id="exm" aria-label="明細範圍">${months.map(m => `<option value="${m}" ${m === month ? 'selected' : ''}>${m.slice(0, 4)} 年 ${+m.slice(5)} 月</option>`).join('')}${years.map(y => `<option value="${y}">${y} 整年</option>`).join('')}</select>`, csv('detail'))}
     ${row('年度總表', `<select id="exy" aria-label="總表年份">${years.map(y => `<option value="${y}" ${y === month.slice(0, 4) ? 'selected' : ''}>${y} 年</option>`).join('')}</select>`, csv('year'))}
     ${row('全部資料', `<p>${money(db.entries.length)} 筆</p>`, '<button data-a="restore">還原</button><button class="pri" data-a="backup">備份</button>')}
+    ${syncRow()}
     <input id="bak" type="file" hidden></div>`;
   if (!s.open) openSheet();
 }
@@ -561,9 +562,13 @@ const backup = () => send(new File([JSON.stringify({ ledger: 1, ...db })], `ledg
 async function restore(file) {
   let list;
   try { list = readBackup(await file.text()); } catch { toast('這不是記帳的備份檔'); return; }
-  const have = new Set(db.entries.map(e => e.id)), add = list.filter(e => !have.has(e.id)); // 只加不蓋，重複還原也不會多出來
-  if (add.length && !setEntries([...db.entries, ...add])) return;
-  render(); exportSheet(); toast(add.length ? `已還原 ${add.length} 筆` : '都已經在這裡了');
+  const n = addMissing(list); if (n < 0) return;
+  render(); exportSheet(); toast(n ? `已還原 ${n} 筆` : '都已經在這裡了');
+}
+// 只加不蓋，重複還原也不會多出來。沒存成功回傳 -1。
+function addMissing(list) {
+  const have = new Set(db.entries.map(e => e.id)), add = list.filter(e => !have.has(e.id));
+  return add.length && !setEntries([...db.entries, ...add]) ? -1 : add.length;
 }
 async function send(file) {
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -607,6 +612,8 @@ const acts = {
   exports: () => exportSheet(),
   closesheet: () => closeSheet(),
   share: b => share(b.dataset.k),
+  syncon: b => turnOn(b), showkey: () => keySheet(), keyin: () => keyInput(), keyok: b => restoreKey(b),
+  copykey: async () => { try { await navigator.clipboard.writeText(showKey(sync.key)); toast('已複製'); } catch { toast('沒有複製成功'); } },
   backup, restore: () => $('#bak').click(),
   copy: async b => { try { await navigator.clipboard.writeText(makeCSV(b.dataset.k).text); toast('已複製'); } catch { toast('沒有複製成功，請改用匯出 CSV'); } },
 };
@@ -657,3 +664,4 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (performance.now() < 4000 && !$('dialog[open]')) location.reload(); else renew = true; });
 }
 loadRates();
+resumeBackup();
