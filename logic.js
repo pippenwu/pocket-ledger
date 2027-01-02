@@ -6,7 +6,7 @@ const DEFAULT_CATS = [
   { name: '成長', icon: 'plant', subs: ['健身房', '乳清', '訂閱', '課程', '書籍', '保養品', '創作'] },
   { name: '娛樂', icon: 'popcorn', subs: ['電影', '展覽', '夜店', '遊戲', '影音', '表演', '派對'] },
   { name: '購物', icon: 'shopping-bag', subs: ['衣服', '電子', '漫畫'] },
-  { name: '交通', icon: 'car-profile', subs: ['捷運', '公車', '火車', '高鐵', '單車', '計程車'] },
+  { name: '交通', icon: 'car-profile', subs: ['捷運', '公車', '火車', '高鐵', '單車', '計程車', '纜車'] },
   { name: '旅行', icon: 'suitcase-rolling', subs: ['機票', '住宿', 'eSIM', '紀念品', '門票'] },
 ];
 // 復古旅行海報的配色。藍＝踏實必要，黃橘＝吃喝玩買，棕＝交通，米＝旅行。綠和紅留給收入和支出，分類不要用。
@@ -47,6 +47,7 @@ const CAT_CHANGES = [
   { add: '交通', sub: '計程車' },
   { add: '娛樂', sub: '表演' }, { add: '娛樂', sub: '派對' },
   { add: '成長', sub: '創作' },
+  { add: '交通', sub: '纜車' },
 ];
 function applyCatChanges(db, changes) {
   const from = db.catsV || 0;
@@ -94,7 +95,7 @@ function applyCatChanges(db, changes) {
 // 依名稱猜圖示，由上往下第一個符合的為準；自己新增的分類和細項也適用，猜不到才用標籤圖示。
 const ICON_WORDS = [
   [/^收入/, 'hand-coins'], [/^正職/, 'briefcase'], [/^兼職/, 'clock'], [/^打工/, 'storefront'], [/^接案/, 'handshake'], [/^直播/, 'broadcast'], [/^作品/, 'paint-brush'],
-  [/^成長/, 'plant'], [/^創作/, 'pencil-ruler'],
+  [/^成長/, 'plant'], [/^創作/, 'pencil-ruler'], [/纜車/, 'cable-car'],
   [/宵夜|消夜/, 'moon-stars'], [/高鐵/, 'train-simple'], [/保養|化妝/, 'hand-soap'], [/^課程/, 'chalkboard-teacher'],
   [/^飲食|餐廳|聚餐/, 'fork-knife'], [/早餐|早午餐|麵包/, 'bread'], [/午餐|便當/, 'bowl-food'], [/晚餐|火鍋|拉麵/, 'bowl-steam'],
   [/點心|零食|餅乾/, 'cookie'], [/蛋糕|甜點/, 'cake'], [/冰/, 'ice-cream'], [/水果/, 'orange-slice'], [/菜/, 'carrot'], [/酒/, 'wine'], [/飲料|咖啡|茶/, 'coffee'],
